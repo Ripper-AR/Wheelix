@@ -16,7 +16,8 @@ flutter run -d edge --dart-define-from-file=config/supabase.local.json
 Copy `config/supabase.example.json` to `config/supabase.local.json` and fill in
 the Supabase URL and publishable key. The local file is git-ignored. Never use a
 secret/service-role key in the Flutter app. For a sample catalogue preview,
-omit `--dart-define-from-file`; authentication and bookings will be disabled.
+omit `--dart-define-from-file`; bookings in preview mode are kept in memory for
+the current app session and are not sent to a shop.
 
 ## Backend
 
@@ -40,3 +41,15 @@ flutter analyze
 flutter test
 flutter build web
 ```
+
+## Firebase Hosting
+
+From the repository root, build and deploy the Flutter web preview:
+
+```bash
+flutter build web
+firebase deploy --only hosting --project halty-d2708
+```
+
+The root `firebase.json` publishes `WheelixFlutter/build/web`. Deploying the
+preview without Supabase values keeps sample bookings in-session only.

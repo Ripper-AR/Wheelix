@@ -27,6 +27,7 @@ class WheelixShell extends StatefulWidget {
 
 class _WheelixShellState extends State<WheelixShell> {
   int _selectedTab = 0;
+  int _bookingRefreshToken = 0;
   final Set<String> _favorites = {};
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -89,32 +90,35 @@ class _WheelixShellState extends State<WheelixShell> {
   }
 
   Future<void> _openBooking(WheelixService service) async {
-    if (!isSupabaseConfigured) {
-      _showMessage('Connect Supabase to create live bookings.');
-      return;
-    }
-    if (widget.repository.currentUser == null) {
+    if (isSupabaseConfigured && widget.repository.currentUser == null) {
       await Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const AuthScreen()));
       if (!mounted || widget.repository.currentUser == null) return;
     }
 
-    try {
-      final role = await widget.repository.loadCurrentRole();
-      if (!mounted) return;
-      if (role != 'customer') {
-        _showMessage('Only customer accounts can book a service.');
+    if (isSupabaseConfigured) {
+      try {
+        final role = await widget.repository.loadCurrentRole();
+        if (!mounted) return;
+        if (role != 'customer') {
+          _showMessage('Only customer accounts can book a service.');
+          return;
+        }
+      } catch (error) {
+        if (mounted) _showMessage('Could not verify your account role: $error');
         return;
       }
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              BookingScreen(repository: widget.repository, service: service),
-        ),
-      );
-    } catch (error) {
-      if (mounted) _showMessage('Could not verify your account role: $error');
+    }
+    if (!mounted) return;
+    final didBook = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            BookingScreen(repository: widget.repository, service: service),
+      ),
+    );
+    if (didBook == true && mounted) {
+      setState(() => _bookingRefreshToken++);
     }
   }
 
@@ -144,7 +148,10 @@ class _WheelixShellState extends State<WheelixShell> {
         onOpenBooking: _openBooking,
       ),
       _NearbyTab(repository: widget.repository, onOpenBooking: _openBooking),
-      _BookingsTab(repository: widget.repository),
+      _BookingsTab(
+        repository: widget.repository,
+        refreshToken: _bookingRefreshToken,
+      ),
       _ProfileTab(repository: widget.repository),
     ];
 
@@ -975,13 +982,18 @@ class _BookingScreenState extends State<BookingScreen> {
         idempotencyKey: _idempotencyKey,
       );
       if (!mounted) return;
+      final isPreview = !isSupabaseConfigured;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           icon: const Icon(Icons.check_circle_outline_rounded, size: 44),
-          title: const Text('Booking request sent'),
+          title: Text(
+            isPreview ? 'Preview booking created' : 'Booking request sent',
+          ),
           content: Text(
-            'Your request is pending shop confirmation.\nBooking ID: $bookingId',
+            isPreview
+                ? 'This sample booking is only stored for this app session; it was not sent to a shop.\nPreview ID: $bookingId'
+                : 'Your request is pending shop confirmation.\nBooking ID: $bookingId',
           ),
           actions: [
             FilledButton(
@@ -991,7 +1003,7 @@ class _BookingScreenState extends State<BookingScreen> {
           ],
         ),
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -1132,9 +1144,10 @@ class _BookingScreenState extends State<BookingScreen> {
 }
 
 class _BookingsTab extends StatefulWidget {
-  const _BookingsTab({required this.repository});
+  const _BookingsTab({required this.repository, required this.refreshToken});
 
   final WheelixRepository repository;
+  final int refreshToken;
 
   @override
   State<_BookingsTab> createState() => _BookingsTabState();
@@ -1143,8 +1156,16 @@ class _BookingsTab extends StatefulWidget {
 class _BookingsTabState extends State<_BookingsTab> {
   Future<List<Map<String, dynamic>>>? _bookings;
 
+  @override
+  void didUpdateWidget(covariant _BookingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _reload();
+  }
+
   void _reload() {
-    setState(() => _bookings = widget.repository.loadBookings());
+    setState(() {
+      _bookings = widget.repository.loadBookings();
+    });
   }
 
   @override
@@ -1176,11 +1197,34 @@ class _BookingsTabState extends State<_BookingsTab> {
           ),
           Expanded(
             child: !isSupabaseConfigured
-                ? const _NoticePanel(
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Bookings need Supabase',
-                    message:
-                        'Connect your project to view confirmed and pending bookings.',
+                ? FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _bookings ??= widget.repository.loadBookings(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return _ErrorPanel(
+                          message:
+                              'Could not load preview bookings: ${snapshot.error}',
+                          onRetry: _reload,
+                        );
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final bookings = snapshot.data ?? [];
+                      if (bookings.isEmpty) {
+                        return const _NoticePanel(
+                          icon: Icons.calendar_month_outlined,
+                          title: 'No bookings yet',
+                          message:
+                              'Try a sample booking. Preview requests stay in this session and are not sent to a shop.',
+                        );
+                      }
+                      return _BookingList(
+                        bookings: bookings,
+                        onRefresh: _reload,
+                        isPreview: true,
+                      );
+                    },
                   )
                 : user == null
                 ? _NoticePanel(
@@ -1214,82 +1258,102 @@ class _BookingsTabState extends State<_BookingsTab> {
                           message: 'Your service requests will appear here.',
                         );
                       }
-                      return RefreshIndicator(
-                        onRefresh: () async => _reload(),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                          itemCount: bookings.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final booking = bookings[index];
-                            final service = _relatedRecord(booking['services']);
-                            final shop = _relatedRecord(booking['shops']);
-                            final start = DateTime.tryParse(
-                              booking['start_time'] as String? ?? '',
-                            );
-                            final status =
-                                booking['status'] as String? ?? 'pending';
-                            final price =
-                                booking['price_at_booking']?.toString() ?? '-';
-                            final currency =
-                                (booking['currency'] as String? ?? 'EGP')
-                                    .trim();
-                            return Card(
-                              color: Colors.white,
-                              elevation: 0,
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            service['name'] as String? ??
-                                                'Car service',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                        ),
-                                        _Pill(
-                                          label: status.replaceAll('_', ' '),
-                                          background: status == 'confirmed'
-                                              ? const Color(0xFFE7F8EF)
-                                              : const Color(0xFFFFF2D8),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 7),
-                                    Text(
-                                      shop['business_name'] as String? ??
-                                          'Wheelix shop',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      start == null
-                                          ? 'Time unavailable'
-                                          : '${start.day}/${start.month}/${start.year} at ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}',
-                                      style: const TextStyle(
-                                        color: Colors.black54,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text('$currency $price'),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      return _BookingList(
+                        bookings: bookings,
+                        onRefresh: _reload,
                       );
                     },
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BookingList extends StatelessWidget {
+  const _BookingList({
+    required this.bookings,
+    required this.onRefresh,
+    this.isPreview = false,
+  });
+
+  final List<Map<String, dynamic>> bookings;
+  final VoidCallback onRefresh;
+  final bool isPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        itemCount: bookings.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final booking = bookings[index];
+          final service = _relatedRecord(booking['services']);
+          final shop = _relatedRecord(booking['shops']);
+          final start = DateTime.tryParse(
+            booking['start_time'] as String? ?? '',
+          );
+          final status = booking['status'] as String? ?? 'pending';
+          final price = booking['price_at_booking']?.toString() ?? '-';
+          final currency = (booking['currency'] as String? ?? 'EGP').trim();
+          return Card(
+            color: Colors.white,
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          service['name'] as String? ?? 'Car service',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      _Pill(
+                        label: isPreview
+                            ? 'Preview only'
+                            : status.replaceAll('_', ' '),
+                        background: isPreview
+                            ? const Color(0xFFE8EAF0)
+                            : status == 'confirmed'
+                            ? const Color(0xFFE7F8EF)
+                            : const Color(0xFFFFF2D8),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  Text(shop['business_name'] as String? ?? 'Wheelix shop'),
+                  const SizedBox(height: 8),
+                  Text(
+                    start == null
+                        ? 'Time unavailable'
+                        : '${start.day}/${start.month}/${start.year} at ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('$currency $price'),
+                  if (isPreview) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Not sent to a shop. Connect Supabase for live bookings.',
+                      style: TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

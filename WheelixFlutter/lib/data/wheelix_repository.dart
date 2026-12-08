@@ -11,6 +11,8 @@ const supabasePublishableKey = String.fromEnvironment(
 const isSupabaseConfigured = supabaseUrl != '' && supabasePublishableKey != '';
 
 class WheelixRepository {
+  final List<Map<String, dynamic>> _previewBookings = [];
+
   SupabaseClient get _client => Supabase.instance.client;
 
   User? get currentUser =>
@@ -80,7 +82,25 @@ class WheelixRepository {
     required String idempotencyKey,
   }) async {
     if (!isSupabaseConfigured) {
-      throw StateError('Connect Supabase before creating a booking.');
+      if (service.id == null || service.branchId == null) {
+        final bookingId = newIdempotencyKey();
+        _previewBookings.insert(0, {
+          'id': bookingId,
+          'start_time': startTime.toIso8601String(),
+          'end_time': startTime
+              .add(Duration(minutes: service.durationMinutes))
+              .toIso8601String(),
+          'status': 'pending',
+          'payment_method': paymentMethod,
+          'payment_status': 'unpaid',
+          'price_at_booking': service.price,
+          'currency': service.currency,
+          'services': {'name': service.name},
+          'shops': {'business_name': service.provider},
+        });
+        return bookingId;
+      }
+      throw StateError('This service is not connected to a live shop.');
     }
     if (currentUser == null) {
       throw StateError('Sign in before creating a booking.');
@@ -108,9 +128,7 @@ class WheelixRepository {
   }
 
   Future<List<Map<String, dynamic>>> loadBookings() async {
-    if (!isSupabaseConfigured) {
-      throw StateError('Connect Supabase to view live bookings.');
-    }
+    if (!isSupabaseConfigured) return List.of(_previewBookings);
     if (currentUser == null) {
       throw StateError('Sign in to view your bookings.');
     }

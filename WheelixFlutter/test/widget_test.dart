@@ -26,5 +26,25 @@ void main() {
     await tester.tap(addFavoriteButton);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remove from favorites'), findsOneWidget);
+
+    final bookButton = find.text('Book').first;
+    await tester.ensureVisible(bookButton);
+    await tester.pumpAndSettle();
+    await tester.tap(bookButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choose a time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Request booking'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Preview booking created'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bookings').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Preview only'), findsOneWidget);
+    expect(find.text('Quick Wash'), findsOneWidget);
   });
 }
