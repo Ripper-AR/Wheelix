@@ -1,0 +1,288 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 9 0 R 11 0 R] /Count 5 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 3403 >>
+stream
+0.64 0.20 0.13 rg 50 630 7 80 re f
+BT /F2 28 Tf 75 681 Td (Wheelix Epics and User Stories) Tj ET
+BT /F1 12 Tf 76 653 Td (WHEELIX  |  PRODUCT & ENGINEERING) Tj ET
+BT /F1 9 Tf 55 593 Td (Product backlog draft | 3 December 2026) Tj ET
+0.64 0.20 0.13 rg 50 563 4 20 re f
+BT /F2 13 Tf 62 567 Td (How to read this backlog) Tj ET
+BT /F1 9 Tf 55 543 Td (Stories describe the intended product. The repository currently contains UI prototypes and) Tj ET
+BT /F1 9 Tf 55 530 Td (  local demo behavior; a story that depends on a server, real availability, identity,) Tj ET
+BT /F1 9 Tf 55 517 Td (  notification delivery, or payment processing is a production requirement unless) Tj ET
+BT /F1 9 Tf 55 504 Td (  explicitly labeled prototype. Priorities: P0 launch foundation, P1 core marketplace, P2) Tj ET
+BT /F1 9 Tf 55 491 Td (  growth / operations. Acceptance criteria are observable outcomes, not implementation) Tj ET
+BT /F1 9 Tf 55 478 Td (  prescriptions.) Tj ET
+0.64 0.20 0.13 rg 50 448 4 20 re f
+BT /F2 13 Tf 62 452 Td (Epic 1 - Customer identity and onboarding \(P0\)) Tj ET
+BT /F2 10 Tf 50 428 Td (US-1.1 Create a customer account) Tj ET
+BT /F1 9 Tf 55 412 Td (As a driver, I want to register with my name and contact details so I can manage bookings.) Tj ET
+BT /F1 9 Tf 55 397 Td (Acceptance criteria: required fields are validated; email/phone format is checked;) Tj ET
+BT /F1 9 Tf 55 384 Td (  duplicate identity is reported safely; successful registration persists a customer) Tj ET
+BT /F1 9 Tf 55 371 Td (  account and starts an authenticated session; errors preserve safe form input.) Tj ET
+BT /F1 9 Tf 55 356 Td (Status: signup form and local validation exist; account creation is not connected to) Tj ET
+BT /F1 9 Tf 55 343 Td (  identity service.) Tj ET
+BT /F2 10 Tf 50 321 Td (US-1.2 Sign in and sign out) Tj ET
+BT /F1 9 Tf 55 305 Td (As a returning driver, I want to securely access my account and end my session.) Tj ET
+BT /F1 9 Tf 55 290 Td (Acceptance criteria: valid credentials create a session; invalid credentials show a) Tj ET
+BT /F1 9 Tf 55 277 Td (  non-sensitive message; protected screens require authentication; sign out clears local) Tj ET
+BT /F1 9 Tf 55 264 Td (  credentials and returns to the entry route.) Tj ET
+BT /F1 9 Tf 55 249 Td (Status: login form navigates locally after non-empty validation; authentication is not) Tj ET
+BT /F1 9 Tf 55 236 Td (  implemented.) Tj ET
+BT /F2 10 Tf 50 214 Td (US-1.3 Recover account access) Tj ET
+BT /F1 9 Tf 55 198 Td (As a driver who cannot sign in, I want to recover access through a verified channel.) Tj ET
+BT /F1 9 Tf 55 183 Td (Acceptance criteria: the user can request a time-limited recovery link/code; responses do) Tj ET
+BT /F1 9 Tf 55 170 Td (  not reveal whether an account exists; expired or used codes are rejected; completion) Tj ET
+BT /F1 9 Tf 55 157 Td (  allows a secure credential reset.) Tj ET
+BT /F1 9 Tf 55 142 Td (Status: recovery screen is present, but no recovery service is connected.) Tj ET
+0.64 0.20 0.13 rg 50 112 4 20 re f
+BT /F2 13 Tf 62 116 Td (Epic 2 - Discover services and providers \(P1\)) Tj ET
+BT /F2 10 Tf 50 92 Td (US-2.1 Browse service categories) Tj ET
+BT /F1 9 Tf 55 76 Td (As a driver, I want to browse vehicle-care categories so I can find a relevant service.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (1) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 4453 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX EPICS AND USER STORIES) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+BT /F1 9 Tf 55 738 Td (Acceptance criteria: categories have clear labels; selecting one shows matching active) Tj ET
+BT /F1 9 Tf 55 725 Td (  services; empty and loading states are understandable; category data is sourced from the) Tj ET
+BT /F1 9 Tf 55 712 Td (  catalogue.) Tj ET
+BT /F1 9 Tf 55 697 Td (Status: category and service screens exist with local examples.) Tj ET
+BT /F2 10 Tf 50 675 Td (US-2.2 Search, sort, and filter providers) Tj ET
+BT /F1 9 Tf 55 659 Td (As a driver, I want to search and compare providers by location, rating, and service so I) Tj ET
+BT /F1 9 Tf 55 646 Td (  can choose a suitable shop.) Tj ET
+BT /F1 9 Tf 55 631 Td (Acceptance criteria: search terms filter results; available sort/filter options are) Tj ET
+BT /F1 9 Tf 55 618 Td (  visible; result cards show location and rating; no-match state offers a way to clear) Tj ET
+BT /F1 9 Tf 55 605 Td (  filters.) Tj ET
+BT /F1 9 Tf 55 590 Td (Status: UI controls and sample provider data exist; server-backed search is not present.) Tj ET
+BT /F2 10 Tf 50 568 Td (US-2.3 View nearby providers on a map) Tj ET
+BT /F1 9 Tf 55 552 Td (As a driver, I want to see providers near a chosen location so I can judge travel distance.) Tj ET
+BT /F1 9 Tf 55 537 Td (Acceptance criteria: permission is requested when location is needed; denied permission) Tj ET
+BT /F1 9 Tf 55 524 Td (  still allows manual browsing; pins use provider coordinates; selecting a pin reveals) Tj ET
+BT /F1 9 Tf 55 511 Td (  provider details; map results match active catalogue entries.) Tj ET
+BT /F1 9 Tf 55 496 Td (Status: map screen uses generated demo pins; live provider data/geocoding is not connected.) Tj ET
+BT /F2 10 Tf 50 474 Td (US-2.4 Save and revisit a favorite shop) Tj ET
+BT /F1 9 Tf 55 458 Td (As a driver, I want to save shops I like so I can find them again.) Tj ET
+BT /F1 9 Tf 55 443 Td (Acceptance criteria: favorite state is reflected consistently in discovery and favorites;) Tj ET
+BT /F1 9 Tf 55 430 Td (  adding the same shop twice has no duplicate; removing a favorite updates the list;) Tj ET
+BT /F1 9 Tf 55 417 Td (  signed-in favorites persist across sessions.) Tj ET
+BT /F1 9 Tf 55 402 Td (Status: FavoritesContext supports in-memory favorites only.) Tj ET
+0.64 0.20 0.13 rg 50 372 4 20 re f
+BT /F2 13 Tf 62 376 Td (Epic 3 - Shop service catalogue \(P1\)) Tj ET
+BT /F2 10 Tf 50 352 Td (US-3.1 Register a shop and its branches) Tj ET
+BT /F1 9 Tf 55 336 Td (As a shop owner, I want to submit business details and branch locations so customers can) Tj ET
+BT /F1 9 Tf 55 323 Td (  discover my business.) Tj ET
+BT /F1 9 Tf 55 308 Td (Acceptance criteria: required business and contact fields validate; each branch has an) Tj ET
+BT /F1 9 Tf 55 295 Td (  address and map coordinate; incomplete submissions can be resumed; submission has a) Tj ET
+BT /F1 9 Tf 55 282 Td (  review status; only approved active branches are publicly listed.) Tj ET
+BT /F1 9 Tf 55 267 Td (Status: multi-step shop registration UI collects details and map picks locally;) Tj ET
+BT /F1 9 Tf 55 254 Td (  approval/persistence is absent.) Tj ET
+BT /F2 10 Tf 50 232 Td (US-3.2 Publish services and prices) Tj ET
+BT /F1 9 Tf 55 216 Td (As a shop owner, I want to define services, durations, descriptions, and prices so) Tj ET
+BT /F1 9 Tf 55 203 Td (  customers know what they can book.) Tj ET
+BT /F1 9 Tf 55 188 Td (Acceptance criteria: services can be created, edited, deactivated; invalid price/duration) Tj ET
+BT /F1 9 Tf 55 175 Td (  is rejected; each service belongs to a branch/category; customers see only active) Tj ET
+BT /F1 9 Tf 55 162 Td (  approved services.) Tj ET
+BT /F1 9 Tf 55 147 Td (Status: registration flow can manage local service items; no persistent catalogue exists.) Tj ET
+BT /F2 10 Tf 50 125 Td (US-3.3 Manage shop profile and photos) Tj ET
+BT /F1 9 Tf 55 109 Td (As a shop owner, I want to maintain accurate business information and photos so my listing) Tj ET
+BT /F1 9 Tf 55 96 Td (  is trustworthy.) Tj ET
+BT /F1 9 Tf 55 81 Td (Acceptance criteria: authorized owner can update profile and photos; uploads show progress) Tj ET
+BT /F1 9 Tf 55 68 Td (  and errors; changes are persisted; rejected/inactive shops are not presented as bookable.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 4091 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX EPICS AND USER STORIES) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+BT /F1 9 Tf 55 738 Td (Status: image selection and profile inputs are present in the prototype; upload and review) Tj ET
+BT /F1 9 Tf 55 725 Td (  are not implemented.) Tj ET
+0.64 0.20 0.13 rg 50 695 4 20 re f
+BT /F2 13 Tf 62 699 Td (Epic 4 - Appointment booking \(P0\)) Tj ET
+BT /F2 10 Tf 50 675 Td (US-4.1 Choose a service and appointment slot) Tj ET
+BT /F1 9 Tf 55 659 Td (As a driver, I want to select a service, date, and available time so I can schedule vehicle) Tj ET
+BT /F1 9 Tf 55 646 Td (  care.) Tj ET
+BT /F1 9 Tf 55 631 Td (Acceptance criteria: past dates and elapsed times cannot be selected; availability is) Tj ET
+BT /F1 9 Tf 55 618 Td (  loaded for the selected branch/service; slot selection reflects duration and capacity;) Tj ET
+BT /F1 9 Tf 55 605 Td (  stale availability is revalidated on submission.) Tj ET
+BT /F1 9 Tf 55 590 Td (Status: date/time interface exists with locally generated booked slots; no shared) Tj ET
+BT /F1 9 Tf 55 577 Td (  availability source.) Tj ET
+BT /F2 10 Tf 50 555 Td (US-4.2 Confirm a booking without race conditions) Tj ET
+BT /F1 9 Tf 55 539 Td (As a driver, I want a clear confirmation after reservation so I know the shop has my) Tj ET
+BT /F1 9 Tf 55 526 Td (  appointment.) Tj ET
+BT /F1 9 Tf 55 511 Td (Acceptance criteria: a successful reservation has a unique reference and confirmed time;) Tj ET
+BT /F1 9 Tf 55 498 Td (  simultaneous requests cannot overbook capacity; failure explains that the slot is) Tj ET
+BT /F1 9 Tf 55 485 Td (  unavailable and offers refresh; confirmation is available in order history.) Tj ET
+BT /F1 9 Tf 55 470 Td (Status: local multi-step flow reaches a confirmation view; no server booking is made.) Tj ET
+BT /F2 10 Tf 50 448 Td (US-4.3 View and manage bookings) Tj ET
+BT /F1 9 Tf 55 432 Td (As a driver, I want to review upcoming and past appointments so I can plan and track) Tj ET
+BT /F1 9 Tf 55 419 Td (  service.) Tj ET
+BT /F1 9 Tf 55 404 Td (Acceptance criteria: order list shows date, provider, service, and status; details reflect) Tj ET
+BT /F1 9 Tf 55 391 Td (  the server's latest state; cancellation follows published policy; history remains) Tj ET
+BT /F1 9 Tf 55 378 Td (  available after app restart.) Tj ET
+BT /F1 9 Tf 55 363 Td (Status: cart/order UI exists with demo/local states; booking records are not persisted.) Tj ET
+0.64 0.20 0.13 rg 50 333 4 20 re f
+BT /F2 13 Tf 62 337 Td (Epic 5 - Payment and receipts \(P0\)) Tj ET
+BT /F2 10 Tf 50 313 Td (US-5.1 Select an available payment method) Tj ET
+BT /F1 9 Tf 55 297 Td (As a driver, I want to choose a supported payment method so I can pay for a booking) Tj ET
+BT /F1 9 Tf 55 284 Td (  conveniently.) Tj ET
+BT /F1 9 Tf 55 269 Td (Acceptance criteria: only enabled market-specific methods are shown; price and fees are) Tj ET
+BT /F1 9 Tf 55 256 Td (  disclosed before confirmation; unavailable methods explain why; server confirms the) Tj ET
+BT /F1 9 Tf 55 243 Td (  selected method for the booking.) Tj ET
+BT /F1 9 Tf 55 228 Td (Status: card and cash choices are modeled in the UI only.) Tj ET
+BT /F2 10 Tf 50 206 Td (US-5.2 Pay securely and receive a receipt) Tj ET
+BT /F1 9 Tf 55 190 Td (As a driver, I want payment status and a receipt so I can verify the transaction.) Tj ET
+BT /F1 9 Tf 55 175 Td (Acceptance criteria: payment is processed by an approved provider; raw card details/CVV are) Tj ET
+BT /F1 9 Tf 55 162 Td (  never stored by Wheelix; success, pending, and failure states are distinct; retries do) Tj ET
+BT /F1 9 Tf 55 149 Td (  not double charge; a receipt references booking and amount.) Tj ET
+BT /F1 9 Tf 55 134 Td (Status: card form is local UI state; no payment gateway is configured. Do not use prototype) Tj ET
+BT /F1 9 Tf 55 121 Td (  card input for real payments.) Tj ET
+0.64 0.20 0.13 rg 50 91 4 20 re f
+BT /F2 13 Tf 62 95 Td (Epic 6 - Shop booking operations \(P1\)) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (3) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 4198 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX EPICS AND USER STORIES) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+BT /F2 10 Tf 50 738 Td (US-6.1 See today's bookings and queue) Tj ET
+BT /F1 9 Tf 55 722 Td (As shop staff, I want a live branch queue so I can coordinate incoming vehicles.) Tj ET
+BT /F1 9 Tf 55 707 Td (Acceptance criteria: queue is filterable by branch and date; each entry displays customer,) Tj ET
+BT /F1 9 Tf 55 694 Td (  service, time, and status; updates reflect authorized changes; metrics derive from real) Tj ET
+BT /F1 9 Tf 55 681 Td (  booking data.) Tj ET
+BT /F1 9 Tf 55 666 Td (Status: dashboard presents sample queue and metrics.) Tj ET
+BT /F2 10 Tf 50 644 Td (US-6.2 Update booking progress) Tj ET
+BT /F1 9 Tf 55 628 Td (As shop staff, I want to update check-in and service status so customers and colleagues) Tj ET
+BT /F1 9 Tf 55 615 Td (  know progress.) Tj ET
+BT /F1 9 Tf 55 600 Td (Acceptance criteria: allowed status transitions are enforced; change records actor and) Tj ET
+BT /F1 9 Tf 55 587 Td (  timestamp; customer receives configured notification; completed/cancelled bookings leave) Tj ET
+BT /F1 9 Tf 55 574 Td (  active queue.) Tj ET
+BT /F1 9 Tf 55 559 Td (Status: dashboard is present, but no booking workflow is connected.) Tj ET
+BT /F2 10 Tf 50 537 Td (US-6.3 Configure hours, breaks, and capacity) Tj ET
+BT /F1 9 Tf 55 521 Td (As a shop manager, I want to set branch hours, breaks, and service capacity so customers) Tj ET
+BT /F1 9 Tf 55 508 Td (  see bookable slots accurately.) Tj ET
+BT /F1 9 Tf 55 493 Td (Acceptance criteria: invalid or overlapping schedules are rejected; changes affect future) Tj ET
+BT /F1 9 Tf 55 480 Td (  availability; existing confirmed bookings are preserved or explicitly reconciled;) Tj ET
+BT /F1 9 Tf 55 467 Td (  timezone is clear.) Tj ET
+BT /F1 9 Tf 55 452 Td (Status: registration UI collects breaks; schedule-backed capacity calculation is not) Tj ET
+BT /F1 9 Tf 55 439 Td (  implemented.) Tj ET
+0.64 0.20 0.13 rg 50 409 4 20 re f
+BT /F2 13 Tf 62 413 Td (Epic 7 - Account, preferences, and trust \(P2\)) Tj ET
+BT /F2 10 Tf 50 389 Td (US-7.1 Manage profile and preferences) Tj ET
+BT /F1 9 Tf 55 373 Td (As a driver, I want to update my profile and preferences so Wheelix reflects my needs.) Tj ET
+BT /F1 9 Tf 55 358 Td (Acceptance criteria: profile changes persist; notification and appearance settings are) Tj ET
+BT /F1 9 Tf 55 345 Td (  saved; unavailable options are not presented as active; account data is protected.) Tj ET
+BT /F1 9 Tf 55 330 Td (Status: profile UI contains local appearance, notification, and navigation state.) Tj ET
+BT /F2 10 Tf 50 308 Td (US-7.2 Rate a completed service) Tj ET
+BT /F1 9 Tf 55 292 Td (As a driver, I want to review a completed appointment so other drivers can make informed) Tj ET
+BT /F1 9 Tf 55 279 Td (  choices.) Tj ET
+BT /F1 9 Tf 55 264 Td (Acceptance criteria: only eligible completed bookings can be reviewed; rating range and) Tj ET
+BT /F1 9 Tf 55 251 Td (  text limits are enforced; user can edit/remove according to policy; aggregate ratings) Tj ET
+BT /F1 9 Tf 55 238 Td (  update after moderation rules.) Tj ET
+BT /F1 9 Tf 55 223 Td (Status: review navigation is visible, but review submission/storage is not implemented.) Tj ET
+0.64 0.20 0.13 rg 50 193 4 20 re f
+BT /F2 13 Tf 62 197 Td (Cross-cutting acceptance criteria \(P0\)) Tj ET
+BT /F1 9 Tf 55 173 Td (- All forms support validation, loading, success, empty, offline, and recoverable error) Tj ET
+BT /F1 9 Tf 55 160 Td (  states.) Tj ET
+BT /F1 9 Tf 55 145 Td (- Protected customer/shop data is accessible only to the correct identity and role.) Tj ET
+BT /F1 9 Tf 55 130 Td (- Booking and payment outcomes are auditable and resilient to retries.) Tj ET
+BT /F1 9 Tf 55 115 Td (- Customer-facing flows work with accessibility labels, readable contrast, and) Tj ET
+BT /F1 9 Tf 55 102 Td (  localization-ready strings; confirm Arabic RTL requirements for launch.) Tj ET
+BT /F1 9 Tf 55 87 Td (- Analytics events avoid sensitive personal/payment data and respect consent requirements.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 1749 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX EPICS AND USER STORIES) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+0.64 0.20 0.13 rg 50 734 4 20 re f
+BT /F2 13 Tf 62 738 Td (Suggested delivery order) Tj ET
+BT /F1 9 Tf 55 714 Td (1. Agree launch rules: markets, roles, shop approval, prices, cancellation/refund policy,) Tj ET
+BT /F1 9 Tf 55 701 Td (  and payment methods.) Tj ET
+BT /F1 9 Tf 55 686 Td (2. Build account and catalogue APIs; persist shop profiles, branches, services, and) Tj ET
+BT /F1 9 Tf 55 673 Td (  favorites.) Tj ET
+BT /F1 9 Tf 55 658 Td (3. Build availability and atomic reservations, customer booking views, and shop) Tj ET
+BT /F1 9 Tf 55 645 Td (  queue/status updates.) Tj ET
+BT /F1 9 Tf 55 630 Td (4. Integrate payment provider and receipts; then add notifications, reviews, metrics, and) Tj ET
+BT /F1 9 Tf 55 617 Td (  support operations.) Tj ET
+0.64 0.20 0.13 rg 50 587 4 20 re f
+BT /F2 13 Tf 62 591 Td (Source alignment) Tj ET
+BT /F1 9 Tf 55 567 Td (Customer routes reviewed: app/login.tsx, app/signup.tsx, app/home.tsx, app/services.tsx,) Tj ET
+BT /F1 9 Tf 55 554 Td (  app/services/*, app/map.tsx, app/favourite.tsx, app/cart.tsx, app/order.tsx,) Tj ET
+BT /F1 9 Tf 55 541 Td (  app/profile.tsx. Shop routes reviewed: app/ShopUI/signShop.tsx, app/ShopUI/homeShop.tsx,) Tj ET
+BT /F1 9 Tf 55 528 Td (  app/ShopUI/employees.tsx. Shared composition/state: app/_layout.tsx,) Tj ET
+BT /F1 9 Tf 55 515 Td (  components/PersistentBottomNav.tsx, context/FavoritesContext.tsx. These references) Tj ET
+BT /F1 9 Tf 55 502 Td (  describe this repository snapshot and may change as the product evolves.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (5) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+14 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000146 00000 n 
+0000000284 00000 n 
+0000003739 00000 n 
+0000003877 00000 n 
+0000008382 00000 n 
+0000008520 00000 n 
+0000012663 00000 n 
+0000012802 00000 n 
+0000017053 00000 n 
+0000017193 00000 n 
+0000018995 00000 n 
+0000019066 00000 n 
+trailer
+<< /Size 15 /Root 1 0 R >>
+startxref
+19142
+%%EOF

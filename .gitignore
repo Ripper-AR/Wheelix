@@ -1,0 +1,5 @@
+.expo/
+.qodo/
+node_modules/
+dist/
+.env
