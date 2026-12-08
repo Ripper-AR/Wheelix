@@ -94,27 +94,27 @@ Expected environment variables:
 
 ### Mobile app
 
-Create a local environment file under `Wheelix/`:
+Copy `Wheelix/.env.example` to the ignored `Wheelix/.env.local`:
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=your-supabase-url
-EXPO_PUBLIC_SUPABASE_KEY=your-supabase-anon-key
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 ```
 
-The client is configured in `Wheelix/lib/supabase.ts` and uses AsyncStorage for session persistence.
+The client is configured in `Wheelix/lib/supabase.ts` and uses AsyncStorage for session persistence and automatic token refresh.
 
 ### Admin app
 
-Create a local environment file under `AdminWeb/`:
+Copy `AdminWeb/.env.example` to the ignored `AdminWeb/.env.local`:
 
 ```env
 VITE_SUPABASE_URL=your-supabase-url
-VITE_SUPABASE_KEY=your-supabase-anon-key
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 ```
 
-The client is configured in `AdminWeb/src/supabase.ts`. The current login and page state do not call it.
+The browser client is configured in `AdminWeb/src/supabase.ts`; it persists the session in browser storage and refreshes tokens automatically. The current login and page state do not yet call it.
 
-Never commit service-role keys or secrets to environment files. Use the Supabase anon key in client applications and enforce authorization with Supabase policies or a dedicated backend.
+Only use a Supabase publishable key in these client apps; never put a secret/service-role key in client code or any environment file that can be bundled. RLS and server-side policies are the authorization boundary. Restart Expo/Vite after changing environment variables. `@supabase/ssr` and Next.js middleware are not used because these clients are Expo and Vite applications, not a Next.js server-rendered app.
 
 ## Supabase database setup
 
@@ -154,7 +154,7 @@ if (error) {
 
 ### Client role checks
 
-The mobile app and AdminWeb use the same public Supabase URL and anon key in their respective environment files. The user session/JWT plus RLS is the security boundary; a client-side role check only controls presentation and is not authorization. Fetch `profiles.role` for the signed-in user and show shop/admin routes only when the expected role is present, while relying on RLS/RPC checks to reject unauthorized requests. Do not put a service-role key in either client.
+The mobile app and AdminWeb use the same public Supabase URL and publishable key in their respective environment files. The user session/JWT plus RLS is the security boundary; a client-side role check only controls presentation and is not authorization. Fetch `profiles.role` for the signed-in user and show shop/admin routes only when the expected role is present, while relying on RLS/RPC checks to reject unauthorized requests. Do not put a service-role key in either client.
 
 The mobile client is exported by `Wheelix/lib/supabase.ts` and the admin client by `AdminWeb/src/supabase.ts`. For example, an admin route can verify its current user and load the database role before rendering protected UI:
 
