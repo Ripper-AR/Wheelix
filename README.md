@@ -1,15 +1,18 @@
 # Wheelix Project Overview
 
-Wheelix is a two-client car-service marketplace prototype for drivers and service providers. The repository contains an Expo/React Native mobile application, a React/Vite web administration panel, local/demo data, and product architecture and backlog documents.
+Wheelix is a car-service marketplace for drivers and service providers. The repository contains a Flutter customer app, the original Expo/React Native mobile client, a React/Vite web administration panel, Supabase database scripts, and product architecture and backlog documents.
 
-The mobile app covers customer discovery and shop operations. The web app covers shop approval, service catalogue moderation, user role management, dashboard metrics, and audit records. Neither app currently represents a complete production backend: authentication, persistence, availability, booking, and payments are mostly local UI behavior or demo data.
+The Flutter app provides cross-platform customer discovery, Supabase authentication, account-synced service favorites, catalogue browsing, and atomic booking requests. AdminWeb remains a separate Vite client. The Expo app is retained during the mobile migration and still contains the original customer and shop prototype flows. Payment processing, operating-hour enforcement, and live maps are not configured.
 
 ## Repository structure
 
 ```text
 Wheelix-main/
   Wheelix/       Expo Router mobile application
+  WheelixFlutter/ Flutter customer application (Android, iOS, web)
   AdminWeb/      Vite React/TypeScript administration panel
+  schema.sql     Supabase PostgreSQL schema and booking RPC
+  rls.sql        Supabase Row-Level Security policies
   .gitignore     Repository-level ignore rules
 ```
 
@@ -17,9 +20,15 @@ Wheelix-main/
 
 ### Mobile application
 
+The current cross-platform customer client is `WheelixFlutter/`. It uses Flutter and `supabase_flutter` for auth, service discovery, and the `create_atomic_booking` RPC. The original Expo app in `Wheelix/` is retained during the migration; its shop operations and older prototype flows have not been ported.
+
+The Flutter client supports Android, iOS, and web. It also runs in a local preview mode without Supabase credentials; live auth and booking require the SQL scripts to be applied and the Supabase settings below.
+
+### Legacy Expo mobile app
+
 Location: `Wheelix/`
 
-The customer-facing app is built with:
+This app is retained during the migration. It still includes the original customer and shop prototype flows. The customer-facing app is built with:
 
 - Expo SDK 58
 - React 19
@@ -209,6 +218,24 @@ The database blocks direct client role updates and records shop-status, category
 
 ## Setup
 
+### Flutter mobile app
+
+```bash
+cd WheelixFlutter
+flutter pub get
+```
+
+Copy `config/supabase.example.json` to `config/supabase.local.json` and set the project URL and publishable key. The local file is ignored by Git. Never use a Supabase secret/service-role key in the Flutter app.
+
+```bash
+flutter run -d edge --dart-define-from-file=config/supabase.local.json
+flutter run -d <device-id> --dart-define-from-file=config/supabase.local.json
+```
+
+For Flutter web, Edge is a convenient local target. Android builds need the Android SDK command-line tools; iOS builds require macOS and Xcode. Without the `--dart-define-from-file` option, the app opens in preview mode with bundled sample services.
+
+The live booking flow creates `pending` bookings through `create_atomic_booking`. The selected card method is recorded as a preference only; no payment processor is integrated. Shop map pins and location-based distance are also not connected yet.
+
 ### Mobile app
 
 ```bash
@@ -247,6 +274,12 @@ npm run preview
 ## Important source files
 
 ### Mobile
+
+- `WheelixFlutter/lib/main.dart` - Flutter initialization, theme, and app entry point
+- `WheelixFlutter/lib/data/wheelix_repository.dart` - Supabase catalogue, auth role, and booking RPC calls
+- `WheelixFlutter/lib/screens/wheelix_shell.dart` - discovery, nearby, booking, profile, and account tabs
+- `WheelixFlutter/lib/screens/auth_screen.dart` - Supabase email sign-in, sign-up, and password reset
+- `WheelixFlutter/config/supabase.example.json` - Flutter public-client configuration template
 
 - `Wheelix/app/_layout.tsx` - root providers, route stack, loading skeleton, and persistent navigation
 - `Wheelix/app/home.tsx` - customer home and discovery
