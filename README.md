@@ -11,6 +11,7 @@ Wheelix-main/
   Wheelix/       Expo Router mobile application
   WheelixFlutter/ Flutter customer application (Android, iOS, web)
   AdminWeb/      Vite React/TypeScript administration panel
+  codemagic.yaml Codemagic Flutter CI workflow
   schema.sql     Supabase PostgreSQL schema and booking RPC
   rls.sql        Supabase Row-Level Security policies
   .gitignore     Repository-level ignore rules
@@ -217,6 +218,14 @@ The database blocks direct client role updates and records shop-status, category
 | Supabase client setup | Present in both applications |
 
 ## Setup
+
+### Codemagic CI
+
+The root `codemagic.yaml` runs Flutter analysis and tests, then builds an
+Android debug APK, an unsigned iOS app, and a web preview on pushes to `main`.
+Connect the repository in Codemagic and use **Check for configuration file** to
+load the workflow. Store signing credentials in Codemagic if you later add
+release or store-publishing workflows; none are required for these CI builds.
 
 ### Flutter mobile app
 
