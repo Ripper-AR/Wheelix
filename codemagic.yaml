@@ -1,4 +1,34 @@
 workflows:
+  wheelix-expo:
+    name: Wheelix Expo Mobile CI
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      node: 22.13.0
+      groups:
+        - wheelix_supabase
+    triggering:
+      events:
+        - push
+    scripts:
+      - name: Install Expo dependencies
+        script: |
+          cd Wheelix
+          npm ci
+      - name: Validate Expo app
+        script: |
+          cd Wheelix
+          npm run lint
+      - name: Export Expo web build
+        script: |
+          test -n "$SUPABASE_URL" || (echo "Configure SUPABASE_URL in the wheelix_supabase Codemagic group." && exit 1)
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "Configure SUPABASE_PUBLISHABLE_KEY in the wheelix_supabase Codemagic group." && exit 1)
+          cd Wheelix
+          export EXPO_PUBLIC_SUPABASE_URL="$SUPABASE_URL"
+          export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          npm run export:web
+    artifacts:
+      - Wheelix/dist/**/*
   wheelix-flutter:
     name: Wheelix Flutter CI
     max_build_duration: 120
