@@ -1,0 +1,85 @@
+{
+  "expo": {
+    "name": "WHEELIX",
+    "slug": "Wheelix",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logos/icon.png",
+    "scheme": "wheelix",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.wheelix.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Wheelix uses your location to show nearby car-service branches.",
+        "NSCameraUsageDescription": "Wheelix uses the camera when you choose a shop or profile photo.",
+        "NSPhotoLibraryUsageDescription": "Wheelix lets you choose photos for your profile and shop listing."
+      }
+    },
+    "android": {
+      "package": "com.wheelix.app",
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/logos/icon.png",
+        "backgroundImage": "./assets/logos/icon.png",
+        "monochromeImage": "./assets/logos/icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logos/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Wheelix uses your location to show nearby car-service branches."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Wheelix lets you choose photos for your profile and shop listing.",
+          "cameraPermission": "Wheelix uses the camera when you choose a shop or profile photo.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "a1e38334-5814-4730-8f8c-f868c8c0220a"
+      }
+    }
+  }
+}

@@ -1,0 +1,190 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R /F2 10 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 3617 >>
+stream
+0.64 0.20 0.13 rg 50 630 7 80 re f
+BT /F2 28 Tf 75 681 Td (Wheelix Application Architecture) Tj ET
+BT /F1 12 Tf 76 653 Td (WHEELIX  |  PRODUCT & ENGINEERING) Tj ET
+BT /F1 9 Tf 55 593 Td (Architecture overview and target design | 3 December 2026) Tj ET
+0.64 0.20 0.13 rg 50 563 4 20 re f
+BT /F2 13 Tf 62 567 Td (1. Purpose and scope) Tj ET
+BT /F1 9 Tf 55 543 Td (This document describes the current Wheelix mobile application in the repository and a) Tj ET
+BT /F1 9 Tf 55 530 Td (  practical target architecture for turning its prototype into a production car-service) Tj ET
+BT /F1 9 Tf 55 517 Td (  marketplace. Current-state statements are based on source files and dependencies.) Tj ET
+BT /F1 9 Tf 55 504 Td (  Proposed components are recommendations, not existing integrations.) Tj ET
+0.64 0.20 0.13 rg 50 474 4 20 re f
+BT /F2 13 Tf 62 478 Td (2. Product at a glance) Tj ET
+BT /F1 9 Tf 55 454 Td (Wheelix is an Expo / React Native app with two intended audiences: drivers looking for) Tj ET
+BT /F1 9 Tf 55 441 Td (  vehicle services and service providers managing their business. The customer experience) Tj ET
+BT /F1 9 Tf 55 428 Td (  includes onboarding, a home discovery screen, service categories, provider browsing, map) Tj ET
+BT /F1 9 Tf 55 415 Td (  pins, favorites, a cart / order area, a multi-step appointment flow, and a profile. The) Tj ET
+BT /F1 9 Tf 55 402 Td (  shop experience includes provider registration with business locations, service catalogue) Tj ET
+BT /F1 9 Tf 55 389 Td (  items, photos, operating breaks, a confirmation screen, and a dashboard with sample queue) Tj ET
+BT /F1 9 Tf 55 376 Td (  and business metrics.) Tj ET
+0.64 0.20 0.13 rg 50 346 4 20 re f
+BT /F2 13 Tf 62 350 Td (3. Current implementation) Tj ET
+BT /F1 9 Tf 55 326 Td (- Client: React Native 0.88, React 19, Expo SDK 58, TypeScript, Expo Router file-based) Tj ET
+BT /F1 9 Tf 55 313 Td (  navigation, NativeWind / Tailwind CSS.) Tj ET
+BT /F1 9 Tf 55 298 Td (- Navigation and composition: app/_layout.tsx wraps the route stack in FavoritesProvider) Tj ET
+BT /F1 9 Tf 55 285 Td (  and mounts PersistentBottomNav. Screens live under app/; service detail routes are under) Tj ET
+BT /F1 9 Tf 55 272 Td (  app/services/ and shop routes under app/ShopUI/.) Tj ET
+BT /F1 9 Tf 55 257 Td (- UI and device features: Expo Image Picker, Expo Location, React Native Maps, date/time) Tj ET
+BT /F1 9 Tf 55 244 Td (  pickers, SVG, gradients, icons, and animation APIs.) Tj ET
+BT /F1 9 Tf 55 229 Td (- State: React component state for most screens; FavoritesContext provides in-memory) Tj ET
+BT /F1 9 Tf 55 216 Td (  favorites. No API client, server, database, auth SDK, or payment SDK is present in the) Tj ET
+BT /F1 9 Tf 55 203 Td (  dependency manifest.) Tj ET
+BT /F1 9 Tf 55 188 Td (- Data: service listings, provider examples, map markers, appointment availability, saved) Tj ET
+BT /F1 9 Tf 55 175 Td (  cards, and shop dashboard metrics are local/demo state or hard-coded examples. Refresh) Tj ET
+BT /F1 9 Tf 55 162 Td (  can regenerate demo availability or map data.) Tj ET
+BT /F1 9 Tf 55 147 Td (- Identity: customer and shop signup/login screens perform client-side validation and) Tj ET
+BT /F1 9 Tf 55 134 Td (  navigate locally; they do not authenticate against a server.) Tj ET
+BT /F1 9 Tf 55 119 Td (- Booking and payment: order screen models date/time selection and card/cash choices) Tj ET
+BT /F1 9 Tf 55 106 Td (  locally. It does not create a server booking or charge a payment method.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (1) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R /F2 10 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 4128 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX APPLICATION ARCHITECTURE) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+0.64 0.20 0.13 rg 50 734 4 20 re f
+BT /F2 13 Tf 62 738 Td (4. Current architecture diagram) Tj ET
+BT /F1 9 Tf 55 714 Td (Mobile app \(Expo Router screens\)) Tj ET
+BT /F1 9 Tf 55 699 Td (-> shared UI components \(bottom navigation, refreshable views\)) Tj ET
+BT /F1 9 Tf 55 684 Td (-> screen-local React state + FavoritesContext \(volatile, in memory\)) Tj ET
+BT /F1 9 Tf 55 669 Td (-> bundled assets and hard-coded sample data) Tj ET
+BT /F1 9 Tf 55 654 Td (-> device APIs where used \(location, maps, image picker\)) Tj ET
+BT /F1 9 Tf 55 632 Td (There is currently no remote service boundary. Restarting the app can discard transient) Tj ET
+BT /F1 9 Tf 55 619 Td (  state. Displayed metrics and availability should not be treated as live business data.) Tj ET
+0.64 0.20 0.13 rg 50 589 4 20 re f
+BT /F2 13 Tf 62 593 Td (5. Recommended production architecture) Tj ET
+BT /F1 9 Tf 55 569 Td (1. Mobile client: retain Expo / React Native and file-based routes. Organize features into) Tj ET
+BT /F1 9 Tf 55 556 Td (  auth, discovery, providers, booking, account, and shop modules. Add a typed API layer,) Tj ET
+BT /F1 9 Tf 55 543 Td (  request/error handling, environment configuration, and secure token storage.) Tj ET
+BT /F1 9 Tf 55 528 Td (2. Backend API: expose versioned HTTPS endpoints for identity, customer profile, providers,) Tj ET
+BT /F1 9 Tf 55 515 Td (  service catalogue, search, availability, bookings, payments, reviews, notifications, and) Tj ET
+BT /F1 9 Tf 55 502 Td (  shop operations. Enforce authorization and business rules on the server.) Tj ET
+BT /F1 9 Tf 55 487 Td (3. Persistent data: relational database for users, shops, branches, services, availability,) Tj ET
+BT /F1 9 Tf 55 474 Td (  bookings, and payment references; object storage for profile and shop images. Store card) Tj ET
+BT /F1 9 Tf 55 461 Td (  tokens with a payment provider; never store CVV or raw card data.) Tj ET
+BT /F1 9 Tf 55 446 Td (4. Integrations: map/geocoding provider; payment processor supporting locally available) Tj ET
+BT /F1 9 Tf 55 433 Td (  methods; push notification service; email/SMS provider. Keep provider keys on the server) Tj ET
+BT /F1 9 Tf 55 420 Td (  where possible.) Tj ET
+BT /F1 9 Tf 55 405 Td (5. Operations: structured logs, crash reporting, analytics with consent, backups, health) Tj ET
+BT /F1 9 Tf 55 392 Td (  checks, and CI/CD for development, staging, and production.) Tj ET
+BT /F1 9 Tf 55 370 Td (Suggested request path:) Tj ET
+BT /F1 9 Tf 55 355 Td (Customer or Shop app -> HTTPS API -> identity / booking / shop services -> database and) Tj ET
+BT /F1 9 Tf 55 342 Td (  object storage) Tj ET
+BT /F1 9 Tf 55 327 Td (-> payment, maps, push, email providers) Tj ET
+BT /F1 9 Tf 55 305 Td (A modular monolith is a reasonable first backend deployment. Split services only when scale) Tj ET
+BT /F1 9 Tf 55 292 Td (  or team ownership justifies it.) Tj ET
+0.64 0.20 0.13 rg 50 262 4 20 re f
+BT /F2 13 Tf 62 266 Td (6. Main domain records \(proposed\)) Tj ET
+BT /F1 9 Tf 55 242 Td (- User: id, role, name, email, phone, status, createdAt.) Tj ET
+BT /F1 9 Tf 55 227 Td (- Shop: id, ownerUserId, displayName, verificationStatus.) Tj ET
+BT /F1 9 Tf 55 212 Td (- Branch: id, shopId, address, coordinates, hours, service area.) Tj ET
+BT /F1 9 Tf 55 197 Td (- Service: id, branchId, category, name, description, duration, price, active.) Tj ET
+BT /F1 9 Tf 55 182 Td (- Availability: branchId, serviceId, startAt, endAt, capacity / remaining slots.) Tj ET
+BT /F1 9 Tf 55 167 Td (- Booking: id, customerId, branchId, serviceId, startAt, status, quotedPrice,) Tj ET
+BT /F1 9 Tf 55 154 Td (  paymentStatus.) Tj ET
+BT /F1 9 Tf 55 139 Td (- PaymentReference: bookingId, provider, token/reference, status; no raw card number or) Tj ET
+BT /F1 9 Tf 55 126 Td (  CVV.) Tj ET
+BT /F1 9 Tf 55 111 Td (- Favorite: customerId, branchId; Review: customerId, bookingId, rating, text.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R /F2 10 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3804 >>
+stream
+BT /F1 8 Tf 50 760 Td (WHEELIX  |  WHEELIX APPLICATION ARCHITECTURE) Tj ET
+0.78 0.80 0.84 RG 50 751 m 562 751 l S
+0.64 0.20 0.13 rg 50 734 4 20 re f
+BT /F2 13 Tf 62 738 Td (7. Security and quality requirements) Tj ET
+BT /F1 9 Tf 55 714 Td (- Require server-side authentication and role checks for every protected operation; apply) Tj ET
+BT /F1 9 Tf 55 701 Td (  shop ownership checks to branch, service, and booking changes.) Tj ET
+BT /F1 9 Tf 55 686 Td (- Validate input on client and server. Prevent double booking with a transaction or atomic) Tj ET
+BT /F1 9 Tf 55 673 Td (  slot reservation.) Tj ET
+BT /F1 9 Tf 55 658 Td (- Use TLS, least-privilege secrets, secure credential storage, rate limits, audit events) Tj ET
+BT /F1 9 Tf 55 645 Td (  for sensitive actions, and redacted logs.) Tj ET
+BT /F1 9 Tf 55 630 Td (- Obtain location and photo permissions only when needed; provide a usable path when) Tj ET
+BT /F1 9 Tf 55 617 Td (  permission is denied. Minimize retention of personal data.) Tj ET
+BT /F1 9 Tf 55 602 Td (- Treat payment processing as a payment-provider integration. The client should receive) Tj ET
+BT /F1 9 Tf 55 589 Td (  only safe tokens / references and clear success or failure status.) Tj ET
+BT /F1 9 Tf 55 574 Td (- Define accessibility, supported OS versions, localization \(including Arabic / RTL) Tj ET
+BT /F1 9 Tf 55 561 Td (  readiness\), performance, backup, and recovery targets before launch.) Tj ET
+0.64 0.20 0.13 rg 50 531 4 20 re f
+BT /F2 13 Tf 62 535 Td (8. Environments and delivery) Tj ET
+BT /F1 9 Tf 55 511 Td (Use local development, shared staging, and production environments with separate) Tj ET
+BT /F1 9 Tf 55 498 Td (  credentials and data. Configure API base URLs outside source code. CI should install from) Tj ET
+BT /F1 9 Tf 55 485 Td (  the lockfile, run type/lint checks, build platform artifacts, and publish only after) Tj ET
+BT /F1 9 Tf 55 472 Td (  review. Use staged rollout and monitor crashes, booking conversion, failed reservations,) Tj ET
+BT /F1 9 Tf 55 459 Td (  and payment outcomes.) Tj ET
+0.64 0.20 0.13 rg 50 429 4 20 re f
+BT /F2 13 Tf 62 433 Td (9. Implementation roadmap) Tj ET
+BT /F1 9 Tf 55 409 Td (Phase 1: confirm product rules, roles, service pricing, cancellation policy, markets, and) Tj ET
+BT /F1 9 Tf 55 396 Td (  payment options.) Tj ET
+BT /F1 9 Tf 55 381 Td (Phase 2: implement identity, provider catalogue, branch/location search, and persistence) Tj ET
+BT /F1 9 Tf 55 368 Td (  behind API contracts.) Tj ET
+BT /F1 9 Tf 55 353 Td (Phase 3: implement atomic availability and booking lifecycle, then connect a payment) Tj ET
+BT /F1 9 Tf 55 340 Td (  provider and receipts.) Tj ET
+BT /F1 9 Tf 55 325 Td (Phase 4: implement shop operations, notifications, reviews, moderation, analytics, and) Tj ET
+BT /F1 9 Tf 55 312 Td (  operational tooling.) Tj ET
+BT /F1 9 Tf 55 297 Td (Phase 5: security review, accessibility, localization, load / recovery checks, app-store) Tj ET
+BT /F1 9 Tf 55 284 Td (  readiness, and production rollout.) Tj ET
+0.64 0.20 0.13 rg 50 254 4 20 re f
+BT /F2 13 Tf 62 258 Td (10. Assumptions and open decisions) Tj ET
+BT /F1 9 Tf 55 234 Td (This is a mobile-first marketplace concept; no web backend source was found in this) Tj ET
+BT /F1 9 Tf 55 221 Td (  repository. Egypt is suggested by Cairo/Giza/Alexandria examples, but launch geography is) Tj ET
+BT /F1 9 Tf 55 208 Td (  not confirmed. Payment processor, supported payment methods, identity verification, shop) Tj ET
+BT /F1 9 Tf 55 195 Td (  approval, booking cancellation rules, and data retention require product decisions. This) Tj ET
+BT /F1 9 Tf 55 182 Td (  document does not claim those integrations exist.) Tj ET
+0.78 0.80 0.84 RG 50 42 m 562 42 l S
+BT /F1 8 Tf 50 27 Td (Wheelix product documentation) Tj ET
+BT /F1 8 Tf 530 27 Td (3) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+10 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000270 00000 n 
+0000003939 00000 n 
+0000004076 00000 n 
+0000008256 00000 n 
+0000008393 00000 n 
+0000012249 00000 n 
+0000012319 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+12395
+%%EOF

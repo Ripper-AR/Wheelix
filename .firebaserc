@@ -1,0 +1,21 @@
+{
+  "projects": {
+    "default": "halty-d2708"
+  },
+  "targets": {
+    "halty-d2708": {
+      "hosting": {
+        "wheelix-admin": [
+          "wheelix"
+        ],
+        "wheelix-customer": [
+          "halty-d2708"
+        ],
+        "wheelix-expo": [
+          "wheelix-expo"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

@@ -1,0 +1,13 @@
+.expo/
+.qodo/
+node_modules/
+dist/
+.expo-export-check/
+.firebase/
+.dart_tool/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+!.env.*.example

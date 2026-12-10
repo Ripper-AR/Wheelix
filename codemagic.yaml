@@ -1,0 +1,49 @@
+workflows:
+  wheelix-flutter:
+    name: Wheelix Flutter CI
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      groups:
+        - wheelix_supabase
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install Flutter dependencies
+        script: |
+          cd WheelixFlutter
+          flutter pub get
+      - name: Analyze and test
+        script: |
+          cd WheelixFlutter
+          flutter analyze
+          flutter test --dart-define=ALLOW_DEMO_MODE=true
+      - name: Build Android debug APK
+        script: |
+          test -n "$SUPABASE_URL" || (echo "Configure SUPABASE_URL in the wheelix_supabase Codemagic group." && exit 1)
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "Configure SUPABASE_PUBLISHABLE_KEY in the wheelix_supabase Codemagic group." && exit 1)
+          cd WheelixFlutter
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Build iOS without signing
+        script: |
+          cd WheelixFlutter
+          flutter build ios --release --no-codesign \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Build configured web app
+        script: |
+          cd WheelixFlutter
+          flutter build web \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+    artifacts:
+      - WheelixFlutter/build/app/outputs/flutter-apk/*.apk
+      - WheelixFlutter/build/ios/iphoneos/Runner.app
+      - WheelixFlutter/build/web/**/*
