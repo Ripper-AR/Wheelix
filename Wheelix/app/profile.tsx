@@ -236,6 +236,9 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = React.useState("");
   const [displayEmail, setDisplayEmail] = React.useState("");
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
+  const [totalOrders, setTotalOrders] = React.useState(0);
+  const [activeOrders, setActiveOrders] = React.useState(0);
+  const [favoriteCount, setFavoriteCount] = React.useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -265,6 +268,24 @@ export default function ProfilePage() {
           url = await uploadPendingAvatar(user.id, user.email);
         }
         if (active) setAvatarUrl(url);
+
+        const [bookingsRes, favsRes] = await Promise.all([
+          supabase.from("bookings").select("id, status").eq("customer_id", user.id),
+          supabase.from("favorites").select("branch_id").eq("user_id", user.id),
+        ]);
+
+        if (!active) return;
+        if (!bookingsRes.error && bookingsRes.data) {
+          setTotalOrders(bookingsRes.data.length);
+          setActiveOrders(
+            bookingsRes.data.filter((b: { status: string }) =>
+              ["pending", "confirmed", "in_progress"].includes(b.status)
+            ).length
+          );
+        }
+        if (!favsRes.error && favsRes.data) {
+          setFavoriteCount(favsRes.data.length);
+        }
       })();
 
       return () => {
@@ -460,17 +481,17 @@ export default function ProfilePage() {
             <View style={styles.statsRow}>
                 <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                 <Text style={[styles.statLabel, { color: colors.muted }]}>Orders</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>12</Text>
+                <Text style={[styles.statNumber, { color: colors.text }]}>{totalOrders}</Text>
 
               </View>
               <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                 <Text style={[styles.statLabel, { color: colors.muted }]}>Active</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>2</Text>
+                <Text style={[styles.statNumber, { color: colors.text }]}>{activeOrders}</Text>
 
               </View>
               <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.statLabel, { color: colors.muted }]}>Rating</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>5.0</Text>
+                <Text style={[styles.statLabel, { color: colors.muted }]}>Saved</Text>
+                <Text style={[styles.statNumber, { color: colors.text }]}>{favoriteCount}</Text>
 
               </View>
             </View>

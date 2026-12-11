@@ -74,11 +74,13 @@ export default function Shops({ shops, categories, onStatus }: Props) {
             <div className="meta"><Mail size={16} /> {open.ownerEmail}</div>
 
             <h4>Branches</h4>
+            {open.branches.length === 0 && <p className="muted">No branches registered.</p>}
             {open.branches.map((b) => (
               <div key={b.id} className="meta"><MapPin size={16} /> {b.name}: {b.address}</div>
             ))}
 
             <h4>Services and items</h4>
+            {open.groups.length === 0 && <p className="muted">No service items added yet.</p>}
             {open.groups.map((g) => {
               const cat = categories.find((c) => c.id === g.categoryId);
               return (

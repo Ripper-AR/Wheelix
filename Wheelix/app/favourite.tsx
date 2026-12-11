@@ -86,12 +86,28 @@ export default function FavoritesPage() {
                     </View>
 
                     <View style={styles.actionsRow}>
-                      <TouchableOpacity style={styles.reviewBtn} onPress={() => router.push("/view")}>
+                      <TouchableOpacity
+                        style={styles.reviewBtn}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/view",
+                            params: item.shopId ? { shopId: item.shopId, branchId: item.id } : undefined,
+                          })
+                        }
+                      >
                         <Ionicons name="chatbubble-ellipses-outline" size={14} color="#5B6275" />
-                        <Text style={styles.reviewBtnText}>Review</Text>
+                        <Text style={styles.reviewBtnText}>Details</Text>
                       </TouchableOpacity>
 
-                      <TouchableOpacity style={styles.viewBtn} onPress={() => router.push("/view")}>
+                      <TouchableOpacity
+                        style={styles.viewBtn}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/view",
+                            params: item.shopId ? { shopId: item.shopId, branchId: item.id } : undefined,
+                          })
+                        }
+                      >
                         <Text style={styles.viewBtnText}>View Store</Text>
                         <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
                       </TouchableOpacity>

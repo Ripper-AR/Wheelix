@@ -43,18 +43,30 @@
       "@react-native-community/datetimepicker",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
-      // "@react-native-firebase/app"
+      "expo-web-browser",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { *; }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "a1e38334-5814-4730-8f8c-f868c8c0220a"
+        "projectId": "8568ea5d-3cd2-46ea-a11c-a6217c82df53"
       }
-    }
+    },
+    "owner": "ripper-ar"
   }
 }

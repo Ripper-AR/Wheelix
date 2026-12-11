@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Link, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { savePendingAvatar } from "@/lib/avatar";
 import {
@@ -43,7 +43,7 @@ const Signup = () => {
     password?: string;
     confirmPassword?: string;
   }>({});
-  const appearAnim = useRef(new Animated.Value(0)).current;
+  const [appearAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(appearAnim, {

@@ -1,14 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  Animated,
-  Dimensions,
+  ActivityIndicator,
   Image,
   Platform,
   Pressable,
-  RefreshControl,
   SafeAreaView,
   ScrollView,
   StatusBar as NativeStatusBar,
@@ -19,362 +17,369 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-
-type ServiceCategory = {
-  id: string;
-  title: string;
-  description: string;
-  provider: string;
-  rating: string;
-  distance: string;
-  image: number;
-  route: string;
-  tint: string;
-};
+import {
+  ApprovedShop,
+  CategoryRecord,
+  fetchActiveCategories,
+  fetchApprovedShops,
+  getShopImageSource,
+} from "../lib/marketplace";
 
 type SortOption = "default" | "ratingDesc" | "ratingAsc";
 
-const SERVICE_CATEGORIES: ServiceCategory[] = [
-  { id: "cleaning", title: "Cleaning", description: "Interior and exterior car care", provider: "Shine Auto Care", rating: "4.9", distance: "0.8 km", image: require("../assets/home/1.jpg"), route: "/services/cleaningservice", tint: "#5C3BC4" },
-  { id: "electrical", title: "Electrical", description: "Battery, wiring and diagnostics", provider: "Zibra Company", rating: "4.8", distance: "1.2 km", image: require("../assets/home/2.jpg"), route: "/services/2sh7nly", tint: "#E6A928" },
-  { id: "plumbing", title: "Plumbing", description: "Cooling and fluid system repair", provider: "Sun Minds Garage", rating: "4.7", distance: "1.5 km", image: require("../assets/home/3.jpg"), route: "/view", tint: "#159CA5" },
-  { id: "painting", title: "Painting", description: "Body paint and scratch repair", provider: "Color Works", rating: "4.8", distance: "2.1 km", image: require("../assets/home/4.jpg"), route: "/services/painting", tint: "#D75C52" },
-  { id: "carpentry", title: "Carpenters", description: "Interior trim and cabin repairs", provider: "Doximo Workshop", rating: "4.6", distance: "2.4 km", image: require("../assets/home/5.jpg"), route: "/view", tint: "#4776D0" },
-  { id: "builder", title: "Builder", description: "General vehicle maintenance", provider: "Proximo Garage", rating: "4.9", distance: "0.8 km", image: require("../assets/home/6.jpg"), route: "/view", tint: "#E69042" },
-  { id: "tires", title: "Tires", description: "Tire fitting, balancing and repair", provider: "Wheelix Tire Center", rating: "4.8", distance: "1.1 km", image: require("../assets/home/5.jpg"), route: "/services/tires", tint: "#6F8B5A" },
-  { id: "glass", title: "Glass Repair", description: "Windscreen and window service", provider: "Clear View Auto", rating: "4.7", distance: "1.9 km", image: require("../assets/home/6.jpg"), route: "/services/glass", tint: "#458A9B" },
-];
-
-const { width } = Dimensions.get("window");
-const GRID_CARD_WIDTH = (width - 52) / 2;
-
-function AnimatedServiceCard({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: object }) {
-  const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: 360,
-      delay,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [delay, progress]);
-
-  return (
-    <Animated.View
-      style={[
-        style,
-        {
-          opacity: progress,
-          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
+const CITY_FILTERS = ["All", "Cairo", "Giza", "Alexandria"];
 
 export default function ServicesPage() {
   const router = useRouter();
-  const [isDarkMode, setIsDarkMode] = useState(true);
-  const [isListView, setIsListView] = useState(false);
-  const [search, setSearch] = useState("");
-  const [sortOption, setSortOption] = useState<SortOption>("default");
-  const [showSortMenu, setShowSortMenu] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [pageVersion, setPageVersion] = useState(0);
+  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string }>();
 
-  const refreshPage = () => {
-    setRefreshing(true);
-    setSearch("");
-    setIsListView(false);
-    setTimeout(() => {
-      setPageVersion((version) => version + 1);
-      setRefreshing(false);
-    }, 900);
-  };
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [shops, setShops] = useState<ApprovedShop[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(params.categoryId ?? "ALL");
+  const [cityFilter, setCityFilter] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(true);
 
   const colors = isDarkMode
-    ? { background: ["#13131B", "#191923", "#25252D"] as [string, string, string], surface: "#20202B", border: "#393944", text: "#F7F8FC", muted: "#AAAAB4", accent: "#A33622", inactive: "#B8B8C0" }
-    : { background: ["#FFFFFF", "#FAF6F3", "#F3F4F8"] as [string, string, string], surface: "#FFFFFF", border: "#F0E8E3", text: "#13131B", muted: "#786A63", accent: "#A33622", inactive: "#77717A" };
+    ? {
+        background: ["#13131B", "#191923", "#25252D"] as [string, string, string],
+        surface: "#20202B",
+        border: "#393944",
+        text: "#F7F8FC",
+        muted: "#AAAAB4",
+        accent: "#A33622",
+      }
+    : {
+        background: ["#FFFFFF", "#FAF6F3", "#F3F4F8"] as [string, string, string],
+        surface: "#FFFFFF",
+        border: "#F0E8E3",
+        text: "#13131B",
+        muted: "#786A63",
+        accent: "#A33622",
+      };
 
-  const filteredServices = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return SERVICE_CATEGORIES;
-    return SERVICE_CATEGORIES.filter((service) =>
-      `${service.title} ${service.description} ${service.provider}`.toLowerCase().includes(query)
-    );
-  }, [search]);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [cats, approved] = await Promise.all([
+        fetchActiveCategories(),
+        fetchApprovedShops(),
+      ]);
+      setCategories(cats);
+      setShops(approved);
+      if (params.categoryId && cats.some((c) => c.id === params.categoryId)) {
+        setSelectedCategoryId(params.categoryId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load services.");
+    } finally {
+      setLoading(false);
+    }
+  }, [params.categoryId]);
 
-  const sortedServices = useMemo(() => {
-    if (sortOption === "default") return filteredServices;
-    return [...filteredServices].sort((left, right) => {
-      const difference = Number(left.rating) - Number(right.rating);
-      return sortOption === "ratingDesc" ? -difference : difference;
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+    }, [loadData])
+  );
+
+  const filteredShops = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = shops.filter((shop) => {
+      const matchesCat =
+        selectedCategoryId === "ALL" ||
+        shop.services.some((sv) => sv.category_id === selectedCategoryId);
+      if (!matchesCat) return false;
+
+      if (cityFilter !== "All") {
+        const cityNeedle = cityFilter.toLowerCase();
+        const inCity = shop.branches.some((b) =>
+          `${b.name} ${b.address}`.toLowerCase().includes(cityNeedle)
+        );
+        if (!inCity) return false;
+      }
+
+      if (!q) return true;
+      return (
+        shop.name.toLowerCase().includes(q) ||
+        shop.branches.some((b) => `${b.name} ${b.address}`.toLowerCase().includes(q)) ||
+        shop.services.some((sv) => sv.title.toLowerCase().includes(q))
+      );
     });
-  }, [filteredServices, sortOption]);
 
-  const sortLabel = sortOption === "ratingDesc" ? "Rating ↓" : sortOption === "ratingAsc" ? "Rating ↑" : "Sort";
-
-  const openService = (route: string) => router.push(route as any);
+    if (sortBy === "ratingDesc") return [...list].sort((a, b) => b.rating_avg - a.rating_avg);
+    if (sortBy === "ratingAsc") return [...list].sort((a, b) => a.rating_avg - b.rating_avg);
+    return list;
+  }, [shops, selectedCategoryId, cityFilter, searchQuery, sortBy]);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <LinearGradient colors={colors.background} style={StyleSheet.absoluteFill} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background[0] }}>
       <StatusBar style={isDarkMode ? "light" : "dark"} />
+      <LinearGradient colors={colors.background} style={StyleSheet.absoluteFill} />
 
-      <View key={pageVersion} style={styles.page}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.content, { flexGrow: 1 }]}
-          alwaysBounceVertical
-          bounces
-          overScrollMode="always"
-          nestedScrollEnabled
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshPage} tintColor="#D46A51" colors={["#D46A51"]} progressBackgroundColor={isDarkMode ? "#20202B" : "#FFFFFF"} size="large" progressViewOffset={Platform.OS === "android" ? 18 : 0} />}
-        >
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={StyleSheet.flatten([styles.backButton, { backgroundColor: colors.surface, borderColor: colors.border }])}
+      <View
+        style={{
+          flex: 1,
+          paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
+        }}
+      >
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.headerRow}>
+            <Pressable
+              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
             >
-              <Ionicons name="arrow-back" size={21} color={colors.text} />
-            </TouchableOpacity>
-
-            <View style={styles.headerCopy}>
+              <Ionicons name="arrow-back" size={20} color={colors.text} />
+            </Pressable>
+            <View style={{ flex: 1, marginHorizontal: 10 }}>
               <Text style={[styles.title, { color: colors.text }]}>Services</Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>Find the right care for your car</Text>
+              <Text style={[styles.subtitle, { color: colors.muted }]}>
+                Browse visible car-care categories & approved shops
+              </Text>
             </View>
-
-            <TouchableOpacity
-              style={StyleSheet.flatten([styles.modeToggle, { backgroundColor: colors.surface, borderColor: colors.border }])}
-              onPress={() => setIsDarkMode((current) => !current)}
-              accessibilityRole="switch"
-              accessibilityLabel={`Switch to ${isDarkMode ? "light" : "dark"} mode`}
-              accessibilityState={{ checked: isDarkMode }}
+            <Pressable
+              style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => setIsDarkMode((v) => !v)}
             >
               <Ionicons name={isDarkMode ? "moon" : "sunny-outline"} size={18} color={colors.accent} />
-              <View style={[styles.toggleTrack, { backgroundColor: isDarkMode ? colors.accent : "#D9D4D0" }]}>
-                <View style={[styles.toggleThumb, { alignSelf: isDarkMode ? "flex-end" : "flex-start" }]} />
-              </View>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
-          <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Ionicons name="search-outline" size={19} color={colors.muted} />
+          <View style={[styles.searchWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="search-outline" size={18} color={colors.muted} />
             <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search services"
+              placeholder="Search shop, service item, or area..."
               placeholderTextColor={colors.muted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
               style={[styles.searchInput, { color: colors.text }]}
-              returnKeyType="search"
-              accessibilityLabel="Search services"
             />
-            {search.length > 0 && (
-              <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search">
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
                 <Ionicons name="close-circle" size={18} color={colors.muted} />
-              </Pressable>
+              </TouchableOpacity>
             )}
           </View>
 
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>All services</Text>
-              <Text style={[styles.resultCount, { color: colors.muted }]}>{sortedServices.length} services available</Text>
-            </View>
-            <View style={styles.sectionActions}>
-              <View style={styles.sortControlWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <TouchableOpacity
+              style={[
+                styles.chip,
+                { backgroundColor: selectedCategoryId === "ALL" ? colors.accent : colors.surface, borderColor: colors.border },
+              ]}
+              onPress={() => setSelectedCategoryId("ALL")}
+            >
+              <Text style={[styles.chipText, { color: selectedCategoryId === "ALL" ? "#fff" : colors.text }]}>
+                All Services
+              </Text>
+            </TouchableOpacity>
+            {categories.map((c) => {
+              const active = selectedCategoryId === c.id;
+              return (
                 <TouchableOpacity
+                  key={c.id}
                   style={[
-                    styles.sortButton,
-                    {
-                      backgroundColor: sortOption === "default" ? colors.surface : colors.accent,
-                      borderColor: sortOption === "default" ? colors.border : colors.accent,
-                    },
+                    styles.chip,
+                    { backgroundColor: active ? colors.accent : colors.surface, borderColor: colors.border },
                   ]}
-                  onPress={() => setShowSortMenu((visible) => !visible)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose service sort order"
-                  accessibilityState={{ expanded: showSortMenu }}
+                  onPress={() => setSelectedCategoryId(c.id)}
                 >
-                  <Ionicons name="swap-vertical" size={16} color={sortOption === "default" ? colors.accent : "#FFFFFF"} />
-                  <Text style={[styles.sortButtonText, { color: sortOption === "default" ? colors.text : "#FFFFFF" }]}>{sortLabel}</Text>
-                  <Ionicons name={showSortMenu ? "chevron-up" : "chevron-down"} size={13} color={sortOption === "default" ? colors.muted : "#FFFFFF"} />
+                  <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>
+                    {c.icon} {c.name}
+                  </Text>
                 </TouchableOpacity>
-                {showSortMenu && (
-                  <View style={[styles.sortMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Text style={[styles.sortMenuTitle, { color: colors.muted }]}>SORT SERVICES BY</Text>
-                    {([
-                      ["default", "Default order", "list-outline"],
-                      ["ratingDesc", "Rating: high to low", "arrow-down"],
-                      ["ratingAsc", "Rating: low to high", "arrow-up"],
-                    ] as [SortOption, string, keyof typeof Ionicons.glyphMap][]).map(([option, label, icon]) => (
-                      <TouchableOpacity
-                        key={option}
-                        style={[styles.sortOption, sortOption === option && { backgroundColor: isDarkMode ? "#302124" : "#FAF0ED" }]}
-                        onPress={() => {
-                          setSortOption(option);
-                          setShowSortMenu(false);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: sortOption === option }}
-                      >
-                        <Ionicons name={icon} size={16} color={sortOption === option ? colors.accent : colors.muted} />
-                        <Text style={[styles.sortOptionText, { color: sortOption === option ? colors.accent : colors.text }]}>
-                          {label}
-                        </Text>
-                        {sortOption === option && <Ionicons name="checkmark-circle" size={17} color={colors.accent} />}
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </View>
-              <View style={[styles.viewSwitch, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <TouchableOpacity
-                  style={[styles.viewButton, !isListView && { backgroundColor: colors.accent }]}
-                  onPress={() => setIsListView(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Grid view"
-                  accessibilityState={{ selected: !isListView }}
-                >
-                  <Ionicons name="grid-outline" size={18} color={!isListView ? "#FFFFFF" : colors.muted} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.viewButton, isListView && { backgroundColor: colors.accent }]}
-                  onPress={() => setIsListView(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="List view"
-                  accessibilityState={{ selected: isListView }}
-                >
-                  <Ionicons name="list-outline" size={19} color={isListView ? "#FFFFFF" : colors.muted} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+              );
+            })}
+          </ScrollView>
 
-          {sortedServices.length === 0 ? (
-            <View style={[styles.emptyState, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Ionicons name="search-outline" size={30} color={colors.muted} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No matching services</Text>
-              <Text style={[styles.emptySubtitle, { color: colors.muted }]}>Try a different service or provider name.</Text>
-            </View>
-          ) : isListView ? (
-            <View style={styles.list}>
-              {sortedServices.map((service, index) => (
-                <AnimatedServiceCard key={service.id} delay={index * 55} style={{ width: "100%" }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {CITY_FILTERS.map((city) => {
+              const active = cityFilter === city;
+              return (
                 <TouchableOpacity
-                  key={service.id}
-                  style={[styles.listCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                  onPress={() => openService(service.route)}
-                  activeOpacity={0.78}
+                  key={city}
+                  style={[
+                    styles.chipSmall,
+                    { backgroundColor: active ? "#302124" : colors.surface, borderColor: active ? colors.accent : colors.border },
+                  ]}
+                  onPress={() => setCityFilter(city)}
                 >
-                  <Image source={service.image} style={styles.listImage} />
-                  <View style={styles.listCopy}>
-                    <Text style={[styles.listTitle, { color: colors.text }]}>{service.provider}</Text>
-                    <Text style={[styles.listServiceName, { color: colors.muted }]}>{service.title} · {service.distance}</Text>
-                    <Text style={[styles.listDescription, { color: colors.muted }]} numberOfLines={2}>{service.description}</Text>
-                    <View style={styles.ratingRow}>
-                      <Ionicons name="star" size={13} color="#F5A623" />
-                      <Text style={[styles.rating, { color: colors.text }]}>{service.rating}</Text>
-                      <Text style={[styles.ratingCaption, { color: colors.muted }]}> · Recommended provider</Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  <Text style={{ color: active ? "#fff" : colors.muted, fontSize: 12, fontWeight: "700" }}>
+                    {city}
+                  </Text>
                 </TouchableOpacity>
-                </AnimatedServiceCard>
-              ))}
+              );
+            })}
+
+            <TouchableOpacity
+              style={[styles.chipSmall, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() =>
+                setSortBy((prev) =>
+                  prev === "default" ? "ratingDesc" : prev === "ratingDesc" ? "ratingAsc" : "default"
+                )
+              }
+            >
+              <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}>
+                Sort: {sortBy === "default" ? "Default" : sortBy === "ratingDesc" ? "Rating ↓" : "Rating ↑"}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {loading ? (
+            <View style={{ paddingVertical: 40, alignItems: "center" }}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : error ? (
+            <View style={[styles.emptyBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Failed to load services</Text>
+              <Text style={{ color: colors.muted, textAlign: "center" }}>{error}</Text>
+              <TouchableOpacity style={styles.retryBtn} onPress={() => void loadData()}>
+                <Text style={{ color: "#fff", fontWeight: "700" }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : filteredShops.length === 0 ? (
+            <View style={[styles.emptyBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Ionicons name="car-outline" size={34} color={colors.accent} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>No matching approved shops</Text>
+              <Text style={{ color: colors.muted, textAlign: "center" }}>
+                Try clearing your filters or selecting another service category.
+              </Text>
+              <TouchableOpacity
+                style={styles.retryBtn}
+                onPress={() => {
+                  setSelectedCategoryId("ALL");
+                  setCityFilter("All");
+                  setSearchQuery("");
+                }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700" }}>Clear filters</Text>
+              </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.grid}>
-              {sortedServices.map((service, index) => (
-                <AnimatedServiceCard key={service.id} delay={index * 55} style={{ width: GRID_CARD_WIDTH }}>
+            filteredShops.map((shop, idx) => {
+              const matchingServices =
+                selectedCategoryId === "ALL"
+                  ? shop.services
+                  : shop.services.filter((sv) => sv.category_id === selectedCategoryId);
+              const branch = shop.branches[0];
+              return (
                 <TouchableOpacity
-                  key={service.id}
-                  style={[styles.gridCard, { width: GRID_CARD_WIDTH, backgroundColor: colors.surface, borderColor: colors.border }]}
-                  onPress={() => openService(service.route)}
-                  activeOpacity={0.78}
+                  key={shop.id}
+                  style={[styles.shopCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/view",
+                      params: {
+                        shopId: shop.id,
+                        branchId: branch?.id,
+                        categoryId: selectedCategoryId !== "ALL" ? selectedCategoryId : undefined,
+                      },
+                    })
+                  }
                 >
-                  <Image source={service.image} style={styles.gridImage} />
-                  <Text style={[styles.gridTitle, { color: colors.text }]}>{service.title}</Text>
-                  <Text style={[styles.gridSubtitle, { color: colors.muted }]} numberOfLines={2}>{service.description}</Text>
-                  <View style={styles.gridFooter}>
-                    <Ionicons name="star" size={12} color="#F5A623" />
-                    <Text style={[styles.gridRating, { color: colors.text }]}>{service.rating}</Text>
-                    <Text style={[styles.gridDistance, { color: colors.muted }]}>{service.distance}</Text>
+                  <Image
+                    source={getShopImageSource(shop.photos[0]?.url ?? shop.logo_url, idx)}
+                    style={styles.shopImage}
+                  />
+                  <View style={styles.shopBody}>
+                    <View style={styles.shopTop}>
+                      <Text style={[styles.shopName, { color: colors.text }]} numberOfLines={1}>
+                        {shop.name}
+                      </Text>
+                      <View style={styles.ratingBadge}>
+                        <Ionicons name="star" size={12} color="#F5A623" />
+                        <Text style={styles.ratingText}>{(shop.rating_avg || 5.0).toFixed(1)}</Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.shopAddress, { color: colors.muted }]} numberOfLines={1}>
+                      {branch ? `${branch.name} · ${branch.address}` : "Cairo, Egypt"}
+                    </Text>
+                    <Text style={[styles.shopItems, { color: colors.accent }]} numberOfLines={1}>
+                      {matchingServices.map((s) => `${s.title} (${s.price} EGP)`).join(" · ")}
+                    </Text>
                   </View>
                 </TouchableOpacity>
-                </AnimatedServiceCard>
-              ))}
-            </View>
+              );
+            })
           )}
-          <View style={{ height: 112 }} />
-        </ScrollView>
 
+          <View style={{ height: 120 }} />
+        </ScrollView>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#13131B" },
-  page: { flex: 1, paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0 },
-  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 20 },
-  header: { flexDirection: "row", alignItems: "center", marginBottom: 22 },
-  backButton: { width: 42, height: 42, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  headerCopy: { flex: 1, marginHorizontal: 12 },
+  content: { paddingHorizontal: 16, paddingTop: 10 },
+  headerRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: { fontSize: 22, fontWeight: "800" },
-  subtitle: { marginTop: 3, fontSize: 12, fontWeight: "600" },
-  modeToggle: { minWidth: 76, height: 40, borderRadius: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 },
-  toggleTrack: { width: 26, height: 15, borderRadius: 8, justifyContent: "center", paddingHorizontal: 2 },
-  toggleThumb: { width: 11, height: 11, borderRadius: 6, backgroundColor: "#FFFFFF" },
-  searchBox: { height: 50, borderRadius: 16, borderWidth: 1, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, marginBottom: 24 },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 14, paddingVertical: 0 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14, zIndex: 10, elevation: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: "800" },
-  resultCount: { marginTop: 3, fontSize: 12, fontWeight: "500" },
-  sectionActions: { flexDirection: "row", alignItems: "center", gap: 7, zIndex: 5 },
-  sortControlWrap: { position: "relative", zIndex: 10 },
-  sortButton: { height: 40, minWidth: 92, borderRadius: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 9 },
-  sortButtonText: { fontSize: 11, fontWeight: "700" },
-  sortMenu: { position: "absolute", top: 47, right: 0, width: 218, borderWidth: 1, borderRadius: 16, padding: 7, zIndex: 20, elevation: 20, shadowColor: "#111326", shadowOpacity: 0.24, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
-  sortMenuTitle: { paddingHorizontal: 10, paddingTop: 7, paddingBottom: 6, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
-  sortOption: { minHeight: 42, borderRadius: 11, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 9 },
-  sortOptionText: { flex: 1, fontSize: 12, fontWeight: "700" },
-  viewSwitch: { flexDirection: "row", padding: 4, borderWidth: 1, borderRadius: 13, gap: 3 },
-  viewButton: { width: 34, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
-  gridCard: { minHeight: 174, borderRadius: 18, borderWidth: 1, padding: 10, alignItems: "flex-start", elevation: 3, shadowColor: "#111326", shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  gridImage: { width: "100%", height: 82, borderRadius: 12, marginBottom: 9 },
-  gridIcon: { width: 54, height: 54, borderRadius: 17, alignItems: "center", justifyContent: "center", marginBottom: 12 },
-  gridTitle: { fontSize: 15, fontWeight: "800" },
-  gridSubtitle: { fontSize: 11, lineHeight: 15, marginTop: 4, minHeight: 30 },
-  gridFooter: { flexDirection: "row", alignItems: "center", marginTop: 10 },
-  gridRating: { fontSize: 11, fontWeight: "700", marginLeft: 4 },
-  gridDistance: { fontSize: 10, marginLeft: "auto" },
-  list: { gap: 12 },
-  listCard: { minHeight: 112, borderRadius: 17, borderWidth: 1, padding: 14, flexDirection: "row", alignItems: "center", elevation: 2, shadowColor: "#111326", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
-  listIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  listImage: { width: 58, height: 58, borderRadius: 14, marginRight: 12 },
-  listCopy: { flex: 1, paddingRight: 8 },
-  listTitle: { fontSize: 14, fontWeight: "800" },
-  listServiceName: { marginTop: 2, fontSize: 11, fontWeight: "700" },
-  listDescription: { marginTop: 4, fontSize: 11, lineHeight: 15 },
-  ratingRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
-  rating: { marginLeft: 4, fontSize: 11, fontWeight: "700" },
-  ratingCaption: { fontSize: 10 },
-  emptyState: { minHeight: 190, borderWidth: 1, borderRadius: 18, alignItems: "center", justifyContent: "center", padding: 24 },
-  emptyTitle: { marginTop: 10, fontSize: 15, fontWeight: "800" },
-  emptySubtitle: { marginTop: 5, fontSize: 12, textAlign: "center" },
-  bottomNavWrap: { position: "absolute", left: 16, right: 16, bottom: 18 },
-  bottomNav: { height: 72, borderRadius: 24, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8, shadowColor: "#111326", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  navItem: { width: 60, alignItems: "center", justifyContent: "center" },
-  navLabel: { marginTop: 3, fontSize: 11, fontWeight: "600" },
-  centerWheelWrap: { width: 76, height: 76, marginTop: -24, borderRadius: 38, alignItems: "center", justifyContent: "center", borderWidth: 3 },
-  centerWheel: { width: 85, height: 85 },
+  subtitle: { fontSize: 12, fontWeight: "600", marginTop: 2 },
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 46,
+    marginBottom: 12,
+    gap: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14 },
+  chipRow: { gap: 8, paddingBottom: 10 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  chipText: { fontSize: 13, fontWeight: "700" },
+  chipSmall: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1 },
+  shopCard: {
+    flexDirection: "row",
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 10,
+    marginBottom: 10,
+    gap: 12,
+  },
+  shopImage: { width: 82, height: 82, borderRadius: 12 },
+  shopBody: { flex: 1, justifyContent: "space-between" },
+  shopTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  shopName: { flex: 1, fontSize: 15, fontWeight: "800" },
+  ratingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#302B20",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
+    gap: 3,
+  },
+  ratingText: { color: "#F5A623", fontSize: 12, fontWeight: "800" },
+  shopAddress: { fontSize: 12, fontWeight: "600" },
+  shopItems: { fontSize: 12, fontWeight: "700" },
+  emptyBox: {
+    marginTop: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: "800" },
+  retryBtn: {
+    marginTop: 8,
+    backgroundColor: "#A33622",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
 });

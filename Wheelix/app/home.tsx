@@ -1,9 +1,8 @@
-
-
 import { Ionicons } from "@expo/vector-icons";
 import { Link, useFocusEffect, usePathname, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   BackHandler,
   Dimensions,
@@ -11,30 +10,32 @@ import {
   FlatList,
   Image,
   PanResponder,
-  Platform, Pressable, SafeAreaView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
   StatusBar as NativeStatusBar,
   StyleSheet,
   Text,
   ToastAndroid,
   TouchableOpacity,
-  View
+  View,
+  Modal,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-
-import { Modal } from "react-native";
-import { useFavorites } from "../context/FavoritesContext";
 import { LinearGradient } from "expo-linear-gradient";
+
+import { useFavorites } from "../context/FavoritesContext";
 import RefreshableScrollView from "../components/RefreshableScrollView";
+import { supabase } from "../lib/supabase";
+import {
+  ApprovedShop,
+  CategoryRecord,
+  fetchActiveCategories,
+  fetchApprovedShops,
+  getShopImageSource,
+} from "../lib/marketplace";
 
-
-interface CardItem {
-  id: string;
-  title: string;
-  location: string;
-  rating: number;
-  image: any;
-  discount?: string;
-}
 const { width } = Dimensions.get("screen");
 const DRAWER_WIDTH = width * 0.7;
 const BOTTOM_BAR_HEIGHT = 70;
@@ -67,58 +68,20 @@ function AnimatedHomeItem({ children, delay = 0 }: { children: React.ReactNode; 
   );
 }
 
-const LOCATIONS = ["Cairo, Egypt", "Giza, Egypt", "Alexandria, Egypt"];
-
-const SERVICES = [
-  { id: "1", title: "Car Wash", icon: "car-outline" },
-  { id: "2", title: "Tires", icon: "disc-outline" },
-  { id: "3", title: "Fix Glass", icon: "construct-outline" },
-  { id: "4", title: "Stores", icon: "storefront-outline" },
-];
-
-const TOP_RATED: CardItem[] = [
-  {
-    id: "1",
-    title: "Pak De Station",
-    location: "Tampan, Pekanbaru",
-    rating: 5.0,
-    image: require("../assets/home/1.jpg"),
-  },
-  {
-    id: "2",
-    title: "Auto Shine Pro",
-    location: "Marpoyan, Damai",
-    rating: 4.8,
-    image: require("../assets/home/2.jpg"),
-  },
-];
-
-const TOP_DISCOUNTS: CardItem[] = [
-  {
-    id: "3",
-    title: "Elite Wash",
-    location: "Nasr City",
-    rating: 5.0,
-    image: require("../assets/home/3.jpg"),
-    discount: "15% OFF",
-  },
-  {
-    id: "4",
-    title: "Speed Clean",
-    location: "Heliopolis",
-    rating: 4.7,
-    image: require("../assets/home/4.jpg"),
-    discount: "20% OFF",
-  },
-];
-
+const LOCATIONS = ["All Locations", "Cairo", "Giza", "Alexandria"];
 
 const Home = () => {
   const router = useRouter();
   const pathname = usePathname();
   const { addFavorite, removeFavorite, isFavorite } = useFavorites();
-  const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [shops, setShops] = useState<ApprovedShop[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [userName, setUserName] = useState("Wheelix Driver");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
   const colors = isDarkMode
     ? {
         background: ["#13131B", "#191923", "#25252D"] as [string, string, string],
@@ -139,18 +102,67 @@ const Home = () => {
         modal: "#FFFFFF",
       };
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
-
   const [location, setLocation] = useState(LOCATIONS[0]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const anim = useRef(new Animated.Value(0)).current;
   const lastBackPress = useRef(0);
+  const [showLocationModal, setShowLocationModal] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [cats, approved, sessionRes] = await Promise.all([
+        fetchActiveCategories(),
+        fetchApprovedShops(),
+        supabase.auth.getSession(),
+      ]);
+      setCategories(cats);
+      setShops(approved);
+
+      const userId = sessionRes.data.session?.user.id;
+      if (userId) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("first_name, last_name, avatar_url")
+          .eq("id", userId)
+          .maybeSingle();
+        if (profile) {
+          const name = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
+          if (name) setUserName(name);
+          setAvatarUrl(profile.avatar_url ?? null);
+        }
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load shops and services.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+    }, [loadData])
+  );
+
+  const filteredShops = useMemo(() => {
+    if (location === "All Locations") return shops;
+    const needle = location.toLowerCase();
+    return shops.filter((s) =>
+      s.branches.some((b) => `${b.name} ${b.address}`.toLowerCase().includes(needle))
+    );
+  }, [shops, location]);
+
+  const topRatedShops = useMemo(
+    () => [...filteredShops].sort((a, b) => b.rating_avg - a.rating_avg),
+    [filteredShops]
+  );
+
+  const nearbyOrRecentShops = useMemo(
+    () => [...filteredShops].reverse(),
+    [filteredShops]
+  );
 
   const openDrawer = () => {
     setDrawerOpen(true);
@@ -171,36 +183,36 @@ const Home = () => {
     }).start(() => setDrawerOpen(false));
   }, [anim]);
 
-  useFocusEffect(useCallback(() => {
-    if (Platform.OS !== "android") return;
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "android") return;
 
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (drawerOpen) {
-        closeDrawer();
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (drawerOpen) {
+          closeDrawer();
+          return true;
+        }
+
+        const now = Date.now();
+        if (now - lastBackPress.current < 2000) {
+          BackHandler.exitApp();
+          return true;
+        }
+
+        lastBackPress.current = now;
+        ToastAndroid.show("Press back again to exit", ToastAndroid.SHORT);
         return true;
-      }
+      });
 
-      const now = Date.now();
-      if (now - lastBackPress.current < 2000) {
-        BackHandler.exitApp();
-        return true;
-      }
-
-      lastBackPress.current = now;
-      ToastAndroid.show("Press back again to exit", ToastAndroid.SHORT);
-      return true;
-    });
-
-    return () => subscription.remove();
-  }, [closeDrawer, drawerOpen]));
+      return () => subscription.remove();
+    }, [closeDrawer, drawerOpen])
+  );
 
   const drawerSwipeResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gesture) =>
-        !drawerOpen &&
-        gesture.dx > 8 &&
-        Math.abs(gesture.dy) < 60,
+        !drawerOpen && gesture.dx > 8 && Math.abs(gesture.dy) < 60,
       onPanResponderRelease: (_, gesture) => {
         if (gesture.dx > 32 && Math.abs(gesture.dy) < 70) openDrawer();
       },
@@ -217,17 +229,13 @@ const Home = () => {
     outputRange: [0, 0.35],
   });
 
-  const [showLocationModal, setShowLocationModal] = useState(false);
-
-  const bottomTranslate = useRef(new Animated.Value(0)).current; // 0 visible, >0 hidden
+  const bottomTranslate = useRef(new Animated.Value(0)).current;
   const prevScrollY = useRef(0);
-  const hideThreshold = 6; // px delta to trigger hide/show
-
+  const hideThreshold = 6;
   const hideAmount = BOTTOM_BAR_HEIGHT + BOTTOM_BAR_BOTTOM + 8;
 
   const handleScroll = (y: number) => {
     const dy = y - prevScrollY.current;
-    // scroll down -> hide
     if (dy > hideThreshold) {
       Animated.timing(bottomTranslate, {
         toValue: hideAmount,
@@ -235,7 +243,6 @@ const Home = () => {
         useNativeDriver: true,
       }).start();
     } else if (dy < -hideThreshold) {
-      // scroll up -> show
       Animated.timing(bottomTranslate, {
         toValue: 0,
         duration: 180,
@@ -245,99 +252,97 @@ const Home = () => {
     prevScrollY.current = y;
   };
 
-
-
-  const renderCard = (item: CardItem) => {
-    const isFav = isFavorite(item.id);
+  const renderCard = (shop: ApprovedShop, index: number) => {
+    const primaryBranch = shop.branches[0];
+    const branchId = primaryBranch?.id ?? shop.id;
+    const branchLabel = primaryBranch?.address || primaryBranch?.name || "Cairo, Egypt";
+    const image = getShopImageSource(shop.photos[0]?.url ?? shop.logo_url, index);
+    const isFav = isFavorite(branchId);
 
     const favItem = {
-      id: item.id,
-      name: item.title,      // ✅ convert title → name
-      location: item.location,
-      rating: item.rating,
-      image: item.image,
+      id: branchId,
+      shopId: shop.id,
+      name: shop.name,
+      location: branchLabel,
+      rating: shop.rating_avg || 5.0,
+      image,
     };
-    // const isFav = favorites[item.id] === true;
 
     return (
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {/* Card Image */}
-        <Image source={item.image} style={styles.cardImage} />
+        <Image source={image} style={styles.cardImage} />
 
-        {/* Favorite Icon */}
         <TouchableOpacity
-          onPress={() =>
-            isFav
-              ? removeFavorite(item.id)
-              : addFavorite(favItem)
-          }
+          onPress={() => (isFav ? void removeFavorite(branchId) : void addFavorite(favItem))}
           style={styles.favoriteIcon}
-          // onPress={() => toggleFavorite(item.id)}
           activeOpacity={0.7}
         >
           <Ionicons
-            name={(isFav ? "heart" : "heart-outline") as keyof typeof Ionicons.glyphMap}
+            name={isFav ? "heart" : "heart-outline"}
             size={20}
             color={isFav ? "#A33622" : "#fff"}
           />
         </TouchableOpacity>
 
-        {/* Discount Badge */}
-        {item.discount && (
-          <View style={styles.discountBadge}>
-            <Text style={styles.discountText}>{item.discount}</Text>
-          </View>
-        )}
+        <View style={styles.discountBadge}>
+          <Text style={styles.discountText}>{shop.services.length} services</Text>
+        </View>
 
-        {/* Card Content */}
         <View style={styles.cardContent}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
+            {shop.name}
+          </Text>
 
           <View style={styles.cardLocationRow}>
             <Ionicons name="location-outline" size={14} color={colors.muted} />
-            <Text style={[styles.cardLocation, { color: colors.muted }]}>{item.location}</Text>
+            <Text style={[styles.cardLocation, { color: colors.muted }]} numberOfLines={1}>
+              {branchLabel}
+            </Text>
           </View>
 
           <View style={styles.cardFooter}>
             <View style={styles.ratingRow}>
               <Ionicons name="star" size={14} color="#F5A623" />
-              <Text style={[styles.ratingText, { color: colors.text }]}>{item.rating}</Text>
+              <Text style={[styles.ratingText, { color: colors.text }]}>
+                {(shop.rating_avg || 5.0).toFixed(1)}
+              </Text>
             </View>
 
-            <Link href={"/view"} asChild>
-              <TouchableOpacity style={styles.viewButton}>
-                <Text style={styles.viewButtonText}>View</Text>
-              </TouchableOpacity>
-            </Link>
+            <TouchableOpacity
+              style={styles.viewButton}
+              onPress={() =>
+                router.push({
+                  pathname: "/view",
+                  params: { shopId: shop.id, branchId },
+                })
+              }
+            >
+              <Text style={styles.viewButtonText}>View</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
     );
   };
 
-  
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#13131B" : "#FFFFFF" }}>
       <LinearGradient colors={colors.background} style={StyleSheet.absoluteFill} />
       <StatusBar style={isDarkMode ? "light" : "dark"} />
-      <View style={{
-        flex: 1,
-        paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
-      }}
+      <View
+        style={{
+          flex: 1,
+          paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
+        }}
         {...drawerSwipeResponder.panHandlers}
       >
-        {/* LOCATION MODAL */}
         <Modal
           transparent
           visible={showLocationModal}
-          animationType="fade" // optional for smooth appearance
+          animationType="fade"
           onRequestClose={() => setShowLocationModal(false)}
         >
-          <Pressable
-            style={styles.modalOverlay}
-            onPress={() => setShowLocationModal(false)}
-          >
+          <Pressable style={styles.modalOverlay} onPress={() => setShowLocationModal(false)}>
             <View style={[styles.modalContent, { backgroundColor: colors.modal, borderColor: colors.border }]}>
               {LOCATIONS.map((l) => (
                 <Pressable
@@ -353,15 +358,16 @@ const Home = () => {
             </View>
           </Pressable>
         </Modal>
-        <RefreshableScrollView contentContainerStyle={[styles.content, { paddingBottom: BOTTOM_BAR_TOTAL_SPACE }]}
+
+        <RefreshableScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: BOTTOM_BAR_TOTAL_SPACE }]}
           onScroll={({ nativeEvent }) => handleScroll(nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}>
-
-
-
-          <View style={styles.vi} >
-
-            {/* HEADER */}
+          scrollEventThrottle={16}
+          onRefreshComplete={() => {
+            void loadData();
+          }}
+        >
+          <View style={styles.vi}>
             <View style={styles.header}>
               <TouchableOpacity
                 onPress={openDrawer}
@@ -370,16 +376,20 @@ const Home = () => {
                 hitSlop={8}
                 activeOpacity={0.75}
               >
-                <Image source={require("../assets/home/6.jpg")} style={styles.avatar} />
+                <Image
+                  source={avatarUrl ? { uri: avatarUrl } : require("../assets/home/6.jpg")}
+                  style={styles.avatar}
+                />
               </TouchableOpacity>
               <Text style={[styles.headerTitle, { color: colors.text }]}>Home</Text>
               <View style={styles.headerActions}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Notifications"
+                  accessibilityLabel="Map"
+                  onPress={() => router.push("/map")}
                   style={[styles.headerIconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 >
-                  <Ionicons name="notifications-outline" size={21} color="#A33622" />
+                  <Ionicons name="map-outline" size={20} color="#A33622" />
                 </Pressable>
                 <Pressable
                   accessibilityRole="switch"
@@ -396,54 +406,93 @@ const Home = () => {
               </View>
             </View>
 
-           
-
             <Pressable
               style={[styles.locationBox, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={() => setShowLocationModal(true)}
             >
               <View>
-                <Text style={[styles.locationLabel, { color: colors.muted }]}>Select location</Text>
+                <Text style={[styles.locationLabel, { color: colors.muted }]}>Filter location</Text>
                 <Text style={styles.locationText}>{location}</Text>
               </View>
               <Ionicons name="chevron-down" size={20} color="#A33622" />
             </Pressable>
-            {/* SERVICES */}
-            <View style={styles.servicesRow}>
-              {SERVICES.map((item, index) => (
-                <AnimatedHomeItem key={item.id} delay={index * 55}>
-                  <View style={[styles.serviceItem, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Ionicons name={item.icon as any} size={22} color="#A33622" />
-                    <Text style={[styles.serviceText, { color: colors.serviceText }]}>{item.title}</Text>
-                  </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.servicesScroll}
+            >
+              {categories.map((cat, index) => (
+                <AnimatedHomeItem key={cat.id} delay={index * 55}>
+                  <TouchableOpacity
+                    style={[styles.serviceItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/services",
+                        params: { categoryId: cat.id, categoryName: cat.name },
+                      })
+                    }
+                  >
+                    <Text style={styles.serviceEmoji}>{cat.icon || "🔧"}</Text>
+                    <Text style={[styles.serviceText, { color: colors.serviceText }]} numberOfLines={1}>
+                      {cat.name}
+                    </Text>
+                  </TouchableOpacity>
                 </AnimatedHomeItem>
               ))}
-            </View>
-
+            </ScrollView>
           </View>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Top Rated</Text>
-          <FlatList
-            data={TOP_RATED}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            renderItem={({ item, index }) => <AnimatedHomeItem delay={index * 55}>{renderCard(item)}</AnimatedHomeItem>}
-            keyExtractor={(i) => i.id}
-          />
 
-          <Text style={[styles.sectionTitle, { marginTop: 18, color: colors.text }]}>
-            Top Discounts
-          </Text>
-          <FlatList
-            data={TOP_DISCOUNTS}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            renderItem={({ item, index }) => <AnimatedHomeItem delay={index * 55}>{renderCard(item)}</AnimatedHomeItem>}
-            keyExtractor={(i) => i.id}
-          />
+          {loading ? (
+            <View style={{ paddingVertical: 32, alignItems: "center" }}>
+              <ActivityIndicator color="#A33622" />
+            </View>
+          ) : loadError ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>Could not load shops</Text>
+              <Text style={[styles.emptySub, { color: colors.muted }]}>{loadError}</Text>
+              <TouchableOpacity style={styles.viewButton} onPress={() => void loadData()}>
+                <Text style={styles.viewButtonText}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : filteredShops.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>No approved shops yet</Text>
+              <Text style={[styles.emptySub, { color: colors.muted }]}>
+                Approved shops with active services in {location} will appear here.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Top Rated</Text>
+              <FlatList
+                data={topRatedShops}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 10 }}
+                renderItem={({ item, index }) => (
+                  <AnimatedHomeItem delay={index * 55}>{renderCard(item, index)}</AnimatedHomeItem>
+                )}
+                keyExtractor={(i) => i.id}
+              />
 
+              <Text style={[styles.sectionTitle, { marginTop: 18, color: colors.text }]}>
+                Approved Shops
+              </Text>
+              <FlatList
+                data={nearbyOrRecentShops}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 10 }}
+                renderItem={({ item, index }) => (
+                  <AnimatedHomeItem delay={index * 55}>{renderCard(item, index + 2)}</AnimatedHomeItem>
+                )}
+                keyExtractor={(i) => `approved-${i.id}`}
+              />
+            </>
+          )}
         </RefreshableScrollView>
 
-        {/* OVERLAY */}
         {drawerOpen && (
           <Animated.View
             style={[
@@ -460,7 +509,6 @@ const Home = () => {
           </Animated.View>
         )}
 
-        {/* SIDEBAR */}
         <Animated.View
           pointerEvents={drawerOpen ? "auto" : "none"}
           style={[
@@ -469,83 +517,95 @@ const Home = () => {
             { transform: [{ translateX: drawerTranslate }] },
           ]}
         >
-
-
-
           <View style={styles.drawerInner}>
             <View style={styles.drawerHeader}>
               <Image
-                source={require("../assets/home/6.jpg")}
+                source={avatarUrl ? { uri: avatarUrl } : require("../assets/home/6.jpg")}
                 style={styles.drawerAvatar}
               />
-              <Text style={styles.drawerName}>Ahmed{"\n"}Mohamed</Text>
+              <Text style={styles.drawerName}>{userName}</Text>
 
               <View style={styles.drawerRow}>
-                <View style={{ flexDirection: "row", marginBottom: 25 }}>
-                  <Pressable
-                    onPress={() => {
-                      if (pathname === "/home") {
-                        router.replace("/home"); // 🔁 reload
-                      } else {
-                        router.push("/home"); // ➡️ navigate
-                      }
-                    }}
-                    style={{ flexDirection: "row", marginBottom: 0 }}
-                  >
-                    <Ionicons name="home-outline" size={20} color="#fff" />
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    if (pathname !== "/home") router.push("/home");
+                  }}
+                  style={styles.drawerLink}
+                >
+                  <Ionicons name="home-outline" size={20} color="#fff" />
                   <Text style={styles.drawerRowText}>Home</Text>
-                  </Pressable>
-                </View>
+                </Pressable>
 
-                <View style={{ flexDirection: "row", marginBottom: 25, }}>
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/cart");
+                  }}
+                  style={styles.drawerLink}
+                >
                   <Ionicons name="cart-outline" size={20} color="#ffffff" />
-                  <Link href={"./cart"} asChild>
-                    <Text style={styles.drawerRowText}>Orders</Text>
-                  </Link>
-                </View>
+                  <Text style={styles.drawerRowText}>Orders</Text>
+                </Pressable>
 
-                <View style={{ flexDirection: "row", marginBottom: 25, }}>
-                  <Ionicons name="notifications-outline" size={20} color="#fff" />
-                  <Link href={"./home"} asChild>
-                    <Text style={styles.drawerRowText}>Notifications</Text>
-                  </Link>
-                </View>
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/map");
+                  }}
+                  style={styles.drawerLink}
+                >
+                  <Ionicons name="map-outline" size={20} color="#fff" />
+                  <Text style={styles.drawerRowText}>Shops Map</Text>
+                </Pressable>
 
-                <View style={{ flexDirection: "row", marginBottom: 25, }}>
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/favourite");
+                  }}
+                  style={styles.drawerLink}
+                >
                   <Ionicons name="heart-outline" size={20} color="#fff" />
-                  <Link href={"./favourite"} asChild>
-                    <Text style={styles.drawerRowText}>Favourite</Text>
-                  </Link>
-                </View>
-                <View style={{ flexDirection: "row", marginBottom: 25, }}>
+                  <Text style={styles.drawerRowText}>Favorites</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/profile");
+                  }}
+                  style={styles.drawerLink}
+                >
                   <Ionicons name="person-outline" size={20} color="#fff" />
-                  <Link href={"./profile"} asChild>
-                    <Text style={styles.drawerRowText}>Profile</Text>
-                  </Link>
-                </View>
+                  <Text style={styles.drawerRowText}>Profile</Text>
+                </Pressable>
 
-
+                <Pressable
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/ShopUI/loginShop");
+                  }}
+                  style={styles.drawerLink}
+                >
+                  <Ionicons name="storefront-outline" size={20} color="#fff" />
+                  <Text style={styles.drawerRowText}>Shop Portal</Text>
+                </Pressable>
               </View>
-
             </View>
 
-
-
-            <View style={styles.settingRow}>
-              <Ionicons name="settings-outline" size={20} color="#fff" />
-              <Link href={"./home"} asChild>
-                <Text style={styles.logoutText}>Settings</Text>
-              </Link>
-            </View>
-            <View style={styles.logoutRow}>
+            <Pressable
+              style={styles.logoutRow}
+              onPress={async () => {
+                closeDrawer();
+                await supabase.auth.signOut();
+                router.replace("/login");
+              }}
+            >
               <Ionicons name="log-out-outline" size={20} color="#fff" />
-              <Link href={"./home"} asChild>
-                <Text style={styles.logoutText}>Logout</Text>
-              </Link>
-            </View>
+              <Text style={styles.logoutText}>Logout</Text>
+            </Pressable>
           </View>
-
-
         </Animated.View>
       </View>
     </SafeAreaView>
@@ -554,48 +614,12 @@ const Home = () => {
 
 export default Home;
 
-
-
-
-// /* =================NEW SIMPLE BOTTOM NAV ================= */
-// const SimpleBottomNav = ({ isDarkMode }: { isDarkMode: boolean }) => {
-//   const inactiveColor = isDarkMode ? "#B8B8C0" : "#77717A";
-//   return (
-//     <View style={[styles.bottomBar, { backgroundColor: isDarkMode ? "#20202B" : "#FFFFFF", borderColor: isDarkMode ? "#393944" : "#F0E8E3" }]}>
-//       <Link href={"./home"} style={styles.LinkBottom}>
-//         <NavItem icon="home" label="Home" active labelMargin={2} inactiveColor={inactiveColor} />
-//       </Link>
-//       <Link href={"./cart"} style={styles.LinkBottom}>
-//         <NavItem icon="cart-outline" label="Orders" labelMargin={2} inactiveColor={inactiveColor} />
-//       </Link>
-//       {/* <NavItem icon="add-circle" label="Add" big /> */}
-//       <NavItem
-//         image={require("../assets/home/Wheel-100.png")}
-//         label="Orders" big
-//         hideLabel={true}
-//         labelMargin={2}
-//         offsetY={-18}   // move up
-//         offsetX={2}
-//         inactiveColor={inactiveColor}
-//       />
-//       <Link href={"./favourite"} style={styles.LinkBottom}>
-//         <NavItem icon="heart-outline" label="Favorite" labelMargin={2} inactiveColor={inactiveColor} />
-//       </Link>
-//       <Link href={"./profile"} style={styles.LinkBottom}>
-//         <NavItem icon="person-outline" label="Profile" labelMargin={2} inactiveColor={inactiveColor} />
-//       </Link>
-//     </View>
-//   );
-// };
-
-/* ================= STYLES ================= */
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 5,
     paddingTop: Platform.OS === "android" ? 12 : 6,
     paddingBottom: 80,
   },
-
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -639,14 +663,17 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#FFFFFF",
   },
-  vi: {
-    flex: 1,
-    paddingHorizontal: 10,
-
+  vi: { flex: 1, paddingHorizontal: 10 },
+  headerTitle: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    textAlign: "center",
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#F7F8FC",
   },
-  headerTitle: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 18, fontWeight: "700", color: "#F7F8FC" },
-  avatar: { width: 60, height: 60, borderRadius: 25 },
-
+  avatar: { width: 52, height: 52, borderRadius: 22 },
   locationBox: {
     elevation: 4,
     backgroundColor: "#FFFFFF",
@@ -659,19 +686,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 20,
   },
-
   locationLabel: { fontSize: 12, color: "#786A63" },
   locationText: { fontSize: 14, color: "#A33622", fontWeight: "600" },
-
-  servicesRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 24,
+  servicesScroll: {
+    gap: 10,
+    paddingBottom: 22,
   },
-
   serviceItem: {
-    width: 70,
-    height: 70,
+    minWidth: 84,
+    paddingHorizontal: 12,
+    height: 72,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#F0E8E3",
@@ -679,28 +703,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     elevation: 4,
-
   },
-
-  serviceText: { fontSize: 11, marginTop: 4, color: "#555" },
-
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: "#F7F8FC", marginBottom: 12, paddingHorizontal: 10, },
-
+  serviceEmoji: { fontSize: 22 },
+  serviceText: { fontSize: 11, marginTop: 4, color: "#555", fontWeight: "600" },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: "#F7F8FC", marginBottom: 12, paddingHorizontal: 10 },
   card: {
     width: Math.min(260, width * 0.7),
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#F0E8E3",
     borderRadius: 20,
-    marginRight: 18,
+    marginRight: 16,
     overflow: "hidden",
     elevation: 4,
     marginBottom: 10,
-
-
   },
-
-  cardImage: { width: "100%", height: 120, borderRadius: 10 },
+  cardImage: { width: "100%", height: 120 },
   favoriteIcon: {
     position: "absolute",
     top: 10,
@@ -708,12 +726,11 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    // backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,
   },
-
   discountBadge: {
     position: "absolute",
     top: 10,
@@ -723,39 +740,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-
   discountText: { color: "#fff", fontSize: 10, fontWeight: "600" },
-
   cardContent: { padding: 12 },
-
   cardTitle: { fontSize: 14, fontWeight: "700" },
-
-  cardLocationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-
-  cardLocation: { fontSize: 12, color: "#777", marginLeft: 4 },
-
-  cardFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
+  cardLocationRow: { flexDirection: "row", alignItems: "center", marginBottom: 8, marginTop: 2 },
+  cardLocation: { fontSize: 12, color: "#777", marginLeft: 4, flex: 1 },
+  cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   ratingRow: { flexDirection: "row", alignItems: "center" },
   ratingText: { fontSize: 12, marginLeft: 4 },
-
   viewButton: {
     backgroundColor: "#A33622",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-
   viewButtonText: { color: "#FFF8F2", fontSize: 12, fontWeight: "700" },
-
+  emptyCard: {
+    marginHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 20,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: "700" },
+  emptySub: { fontSize: 13, textAlign: "center" },
   drawer: {
     position: "absolute",
     top: 0,
@@ -768,121 +777,15 @@ const styles = StyleSheet.create({
     zIndex: 999,
     elevation: 30,
   },
-
-  drawerInner: {
-    flex: 1,
-    paddingHorizontal: 22,
-    paddingTop: 40,
-    paddingBottom: 34,
-  },
-
+  drawerInner: { flex: 1, paddingHorizontal: 22, paddingTop: 40, paddingBottom: 34 },
   drawerHeader: { marginBottom: 30 },
   drawerAvatar: { width: 70, height: 70, borderRadius: 35 },
-  drawerName: { color: "#fff", fontWeight: "800", marginTop: 12, fontSize: 20, marginBottom: 25, },
-
+  drawerName: { color: "#fff", fontWeight: "800", marginTop: 12, fontSize: 20, marginBottom: 25 },
   drawerRow: { flexDirection: "column", alignItems: "flex-start", marginVertical: 14 },
-  drawerRowText: { color: "#fff", marginLeft: 14, fontSize: 18 },
-
-  logoutRow: {
-    position: "absolute",
-    left: 22,
-    bottom: "11%",
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  settingRow: {
-    position: "absolute",
-    left: 22,
-    bottom: "15%",
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
+  drawerLink: { flexDirection: "row", alignItems: "center", marginBottom: 22 },
+  drawerRowText: { color: "#fff", marginLeft: 14, fontSize: 17 },
+  logoutRow: { position: "absolute", left: 22, bottom: "11%", flexDirection: "row", alignItems: "center" },
   logoutText: { color: "#fff", marginLeft: 12, fontSize: 18 },
-
-  bottomBar: {
-    position: "absolute",
-    bottom: 25,
-    left: 25,
-    right: 25,
-    height: 70,
-    borderRadius: 50,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderTopWidth: 0,
-    borderTopColor: "#eee",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    zIndex: 50,
-    elevation: 5,
-  },
-  cartBottomNavWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 18,
-  },
-  cartBottomNav: {
-    height: 72,
-    borderRadius: 24,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    shadowColor: "#111326",
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-  cartNavItem: {
-    width: 60,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cartNavLabel: {
-    marginTop: 3,
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  cartCenterWheelWrap: {
-    width: 76,
-    height: 76,
-    marginTop: -24,
-    borderRadius: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-  },
-  cartCenterWheel: {
-    width: 85,
-    height: 85,
-  },
-  LinkBottom: {
-    margin: 18,
-  },
-  navItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  navLabel: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  navImage: {
-    width: 24,
-    height: 24,
-  },
-
-  navImageBig: {
-    width: 90,
-    height: 90,
-    bottom: 20,
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.3)",
@@ -890,19 +793,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 999,
   },
-  modalContent: {
-    backgroundColor: "#fff",
-    width: "80%",
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-  },
-  modalText: {
-    fontSize: 16,
-    color: "#333",
-    paddingVertical: 8,
-  },
+  modalContent: { backgroundColor: "#fff", width: "80%", borderRadius: 16, padding: 20, borderWidth: 1 },
+  modalText: { fontSize: 16, color: "#333", paddingVertical: 8 },
 });
-
-
-

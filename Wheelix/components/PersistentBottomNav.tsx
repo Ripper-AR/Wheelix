@@ -25,7 +25,6 @@ const hiddenRoutes = [
   "/login",
   "/signup",
   "/forgotpass",
-  "/get-started",
   "/onboarding",
 ];
 
