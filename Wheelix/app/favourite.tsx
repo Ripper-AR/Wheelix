@@ -1,9 +1,20 @@
 ﻿import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Link, useRouter } from "expo-router";
-import { Image, Platform, Pressable, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useFavorites } from "../context/FavoritesContext";
+import { StatusBar } from "expo-status-bar";
+import {
+  Image,
+  StatusBar as NativeStatusBar,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import RefreshableScrollView from "../components/RefreshableScrollView";
+import { useFavorites } from "../context/FavoritesContext";
 
 export default function FavoritesPage() {
   const router = useRouter();
@@ -11,17 +22,23 @@ export default function FavoritesPage() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient colors={["#13131B", "#191923", "#24242f", "#24252f","#F3F4F8"]} style={StyleSheet.absoluteFill} />
+      <StatusBar style="light" />
+      <LinearGradient
+        colors={["#13131B", "#191923", "#24242f", "#24252f", "#F3F4F8"]}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.topGlow} />
 
       <View
         style={{
           flex: 1,
-          paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight || 20) + 4 : 0,
+          paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
         }}
       >
-        <RefreshableScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <RefreshableScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.content}
+        >
           <View style={styles.headerRow}>
             <TouchableOpacity style={styles.headerIconBtn} onPress={() => router.back()}>
               <Ionicons name="arrow-back" size={20} color="#171821" />
@@ -32,7 +49,7 @@ export default function FavoritesPage() {
               <Text style={styles.headerSubtitle}>Review your saved stores</Text>
             </View>
 
-            <Link href="/view" asChild>
+            <Link href="/services" asChild>
               <Pressable style={styles.headerIconBtn}>
                 <Ionicons name="search-outline" size={20} color="#171821" />
               </Pressable>
@@ -46,9 +63,9 @@ export default function FavoritesPage() {
               </View>
               <Text style={styles.emptyTitle}>No favorite shops yet</Text>
               <Text style={styles.emptySubtitle}>
-                Add stores from the View page and they will appear here instantly.
+                Add stores from the Home or Station Details page and they will appear here instantly.
               </Text>
-              <Link href="/view" asChild>
+              <Link href="/services" asChild>
                 <TouchableOpacity style={styles.emptyBtn}>
                   <Text style={styles.emptyBtnText}>Browse Stores</Text>
                 </TouchableOpacity>
@@ -57,7 +74,7 @@ export default function FavoritesPage() {
           ) : (
             <>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Review Favorite Stores</Text>
+                <Text style={styles.sectionTitle}>Saved Stores</Text>
                 <Text style={styles.sectionCount}>{favorites.length} saved</Text>
               </View>
 
@@ -67,15 +84,22 @@ export default function FavoritesPage() {
 
                   <View style={styles.storeBody}>
                     <View style={styles.storeTopRow}>
-                      <Text style={styles.storeName} numberOfLines={1}>{item.name}</Text>
-                      <TouchableOpacity style={styles.removeBtn} onPress={() => removeFavorite(item.id)}>
+                      <Text style={styles.storeName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.removeBtn}
+                        onPress={() => void removeFavorite(item.id)}
+                      >
                         <Ionicons name="heart" size={18} color="#E23744" />
                       </TouchableOpacity>
                     </View>
 
                     <View style={styles.locationRow}>
                       <Ionicons name="location-outline" size={13} color="#8D94A5" />
-                      <Text style={styles.storeLocation} numberOfLines={1}>{item.location}</Text>
+                      <Text style={styles.storeLocation} numberOfLines={1}>
+                        {item.location}
+                      </Text>
                     </View>
 
                     <View style={styles.ratingRow}>
@@ -87,24 +111,13 @@ export default function FavoritesPage() {
 
                     <View style={styles.actionsRow}>
                       <TouchableOpacity
-                        style={styles.reviewBtn}
-                        onPress={() =>
-                          router.push({
-                            pathname: "/view",
-                            params: item.shopId ? { shopId: item.shopId, branchId: item.id } : undefined,
-                          })
-                        }
-                      >
-                        <Ionicons name="chatbubble-ellipses-outline" size={14} color="#5B6275" />
-                        <Text style={styles.reviewBtnText}>Details</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
                         style={styles.viewBtn}
                         onPress={() =>
                           router.push({
                             pathname: "/view",
-                            params: item.shopId ? { shopId: item.shopId, branchId: item.id } : undefined,
+                            params: item.shopId
+                              ? { shopId: item.shopId, branchId: item.id }
+                              : undefined,
                           })
                         }
                       >
@@ -120,7 +133,6 @@ export default function FavoritesPage() {
 
           <View style={{ height: 122 }} />
         </RefreshableScrollView>
-
       </View>
     </SafeAreaView>
   );
@@ -227,13 +239,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sectionTitle: {
-    color: "rgb(71, 71, 75)",
+    color: "#F6F8FD",
     fontSize: 20,
     fontWeight: "800",
     letterSpacing: -0.2,
   },
   sectionCount: {
-    color: "#667085",
+    color: "#AAAAB4",
     fontSize: 12,
     fontWeight: "700",
   },
@@ -309,29 +321,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  reviewBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "#E0E4EE",
-    backgroundColor: "#F8FAFF",
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 5,
-  },
-  reviewBtnText: {
-    color: "#5B6275",
-    fontSize: 12,
-    fontWeight: "700",
+    justifyContent: "flex-end",
   },
   viewBtn: {
-    flex: 1,
     height: 36,
+    paddingHorizontal: 14,
     borderRadius: 11,
     backgroundColor: "#E23744",
     alignItems: "center",
@@ -343,56 +337,5 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800",
-  },
-  bottomNavWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 18,
-  },
-  bottomNav: {
-    height: 72,
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E6E8F1",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    shadowColor: "#111326",
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-  navItem: {
-    width: 64,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navLabel: {
-    marginTop: 3,
-    color: "#70737D",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  navLabelActive: {
-    color: "#E23744",
-  },
-  centerWheelWrap: {
-    width: 76,
-    height: 76,
-    marginTop: -24,
-    borderRadius: 38,
-    backgroundColor: "#11121A",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: "#F4F5FA",
-  },
-  centerWheel: {
-    width: 85,
-    height: 85,
   },
 });

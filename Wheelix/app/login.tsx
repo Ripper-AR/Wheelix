@@ -1,7 +1,8 @@
+import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { supabase } from '@/lib/supabase';
 import {
   Alert,
   Animated,
@@ -10,7 +11,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,7 +18,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const Login = () => {
   const [username, setUsername] = useState("");
@@ -40,11 +40,14 @@ const Login = () => {
   }, [heroAnim]);
 
   const handleLogin = async () => {
+    if (submitting) return;
+    Keyboard.dismiss();
+
     let isValid = true;
     setUsernameError("");
     setPasswordError("");
 
-    const email = username.trim();
+    const email = username.trim().toLowerCase();
     if (!email) {
       setUsernameError("Email is required");
       isValid = false;
@@ -59,32 +62,38 @@ const Login = () => {
     if (!isValid) return;
 
     setSubmitting(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
-    if (error || !data.user) {
-      setSubmitting(false);
-      if (error?.code === "email_not_confirmed") {
-        Alert.alert("Confirm your email", "Please confirm your email first, then log in.");
-      } else {
-        Alert.alert("Login failed", "Incorrect email or password.");
+      if (error || !data.user) {
+        if (error?.code === "email_not_confirmed") {
+          Alert.alert("Confirm your email", "Please confirm your email first, then log in.");
+        } else {
+          Alert.alert("Login failed", "Incorrect email or password.");
+        }
+        return;
       }
-      return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("onboarding_completed")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      router.replace(profile?.onboarding_completed ? "/home" : "/onboarding");
+    } catch {
+      Alert.alert("Connection Error", "Please check your internet connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    // Show onboarding only the first time this account logs in
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("onboarding_completed")
-      .eq("id", data.user.id)
-      .single();
-
-    setSubmitting(false);
-    router.replace(profile?.onboarding_completed ? "/home" : "/onboarding");
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <LinearGradient colors={["#13131B", "#191923", "#F3F4F8"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient
+        colors={["#13131B", "#191923", "#F3F4F8"]}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.bgBlob} />
 
       <KeyboardAvoidingView
@@ -119,6 +128,7 @@ const Login = () => {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  textContentType="emailAddress"
                   value={username}
                   onChangeText={(text) => {
                     setUsername(text);
@@ -130,43 +140,57 @@ const Login = () => {
               {!!usernameError && <Text style={styles.errorText}>{usernameError}</Text>}
 
               <View style={styles.inputContainer}>
-                <Ionicons name="lock-closed-outline" size={20} color="#a33622" style={styles.leftIcon} />
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={20}
+                  color="#a33622"
+                  style={styles.leftIcon}
+                />
                 <TextInput
                   placeholder="Password"
                   placeholderTextColor="#9b8d85"
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="password"
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
                     if (text.trim()) setPasswordError("");
                   }}
-                  style={styles.input}
+                  style={[styles.input, styles.passwordInput]}
                 />
-                <Pressable style={styles.eyeIcon} onPress={() => setShowPassword((prev) => !prev)}>
+                <Pressable
+                  style={styles.eyeIcon}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  hitSlop={8}
+                >
                   <Ionicons name={showPassword ? "eye" : "eye-off"} size={22} color="#a33622" />
                 </Pressable>
               </View>
               {!!passwordError && <Text style={styles.errorText}>{passwordError}</Text>}
 
               <Link href="/forgotpass" asChild>
-                <TouchableOpacity>
+                <TouchableOpacity disabled={submitting}>
                   <Text style={styles.forgotText}>Forgot Password?</Text>
                 </TouchableOpacity>
               </Link>
 
               <TouchableOpacity
-                style={styles.loginButton}
+                style={[styles.loginButton, submitting && { opacity: 0.7 }]}
                 onPress={handleLogin}
                 disabled={submitting}
                 activeOpacity={0.9}
               >
-                <Text style={styles.loginButtonText}>{submitting ? "Signing in..." : "Login"}</Text>
+                <Text style={styles.loginButtonText}>
+                  {submitting ? "Signing in..." : "Login"}
+                </Text>
               </TouchableOpacity>
 
               <View style={styles.signupContainer}>
                 <Text style={styles.signupText}>Don&apos;t have an account?</Text>
                 <Link href="/signup" asChild>
-                  <TouchableOpacity>
+                  <TouchableOpacity disabled={submitting}>
                     <Text style={styles.signupLink}> Sign Up</Text>
                   </TouchableOpacity>
                 </Link>
@@ -174,8 +198,8 @@ const Login = () => {
 
               <View style={styles.signupContainer}>
                 <Text style={styles.signupText}>Switch account to shop?</Text>
-                <Link href="./ShopUI/loginShop" asChild>
-                  <TouchableOpacity>
+                <Link href="/ShopUI/loginShop" asChild>
+                  <TouchableOpacity disabled={submitting}>
                     <Text style={styles.signupLink}> Shop</Text>
                   </TouchableOpacity>
                 </Link>
@@ -257,6 +281,9 @@ const styles = StyleSheet.create({
     height: 50,
     fontSize: 15,
     color: "#1e1a18",
+  },
+  passwordInput: {
+    paddingRight: 34,
   },
   leftIcon: {
     marginRight: 8,

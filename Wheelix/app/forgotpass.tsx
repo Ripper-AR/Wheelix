@@ -1,12 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, useRouter } from "expo-router";
-import React, { useState } from "react";
+import { Link } from "expo-router";
+import { useState } from "react";
 import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +13,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 
 const ForgotPass = () => {
@@ -21,10 +21,9 @@ const ForgotPass = () => {
   const [emailError, setEmailError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const router = useRouter();
 
   const handleForgotPass = async () => {
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     setEmailError("");
     setStatusMessage("");
 
@@ -44,7 +43,6 @@ const ForgotPass = () => {
         setEmailError(error.message);
         return;
       }
-      // Generic message so account existence is never revealed
       setStatusMessage("If an account exists for that email, a password reset link has been sent.");
     } finally {
       setSubmitting(false);
@@ -75,6 +73,7 @@ const ForgotPass = () => {
                 placeholderTextColor="#999"
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
@@ -99,7 +98,7 @@ const ForgotPass = () => {
             <View style={styles.logContainer}>
               <Text style={styles.logText}>Return to </Text>
               <Link href="/login" asChild>
-                <TouchableOpacity onPress={() => router.replace("/login")}>
+                <TouchableOpacity disabled={submitting}>
                   <Text style={styles.logLink}> Login Page</Text>
                 </TouchableOpacity>
               </Link>

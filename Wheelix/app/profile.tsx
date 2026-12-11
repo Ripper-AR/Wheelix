@@ -1,25 +1,26 @@
-﻿import { Ionicons } from "@expo/vector-icons";
+import { uploadPendingAvatar } from "@/lib/avatar";
+import { supabase } from "@/lib/supabase";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { ReactNode, useCallback, useEffect, useRef } from "react";
 import {
+  Alert,
   Animated,
   Image,
+  StatusBar as NativeStatusBar,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar as NativeStatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { SafeAreaView } from "react-native-safe-area-context";
 import RefreshableScrollView from "../components/RefreshableScrollView";
-import { supabase } from "@/lib/supabase";
-import { uploadPendingAvatar } from "@/lib/avatar";
 
 const GLOW_COLORS = ["#E23744", "#4C6EF5", "#22B07D", "#F2AF3A", "#8B5CF6", "#0EA5E9"];
 
@@ -46,8 +47,26 @@ function hsvToHex({ h, s, v }: HsvColor): string {
   const chroma = v * s;
   const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = v - chroma;
-  const rgb = h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
-  return `#${rgb.map((channel) => Math.round((channel + m) * 255).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  const rgb =
+    h < 60
+      ? [chroma, x, 0]
+      : h < 120
+        ? [x, chroma, 0]
+        : h < 180
+          ? [0, chroma, x]
+          : h < 240
+            ? [0, x, chroma]
+            : h < 300
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
+  return `#${rgb
+    .map((channel) =>
+      Math.round((channel + m) * 255)
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")
+    .toUpperCase()}`;
 }
 
 function hexToRgba(hex: string, opacity: number): string {
@@ -75,7 +94,9 @@ function ColorPickerPanel({
   const [hueWidth, setHueWidth] = React.useState(280);
   const [opacityWidth, setOpacityWidth] = React.useState(280);
   const pickerRef = useRef({ hsv, opacity });
-  pickerRef.current = { hsv, opacity };
+  useEffect(() => {
+    pickerRef.current = { hsv, opacity };
+  }, [hsv, opacity]);
   const hueColor = hsvToHex({ h: hsv.h, s: 1, v: 1 });
   const selectedHex = hsvToHex(hsv);
 
@@ -89,7 +110,12 @@ function ColorPickerPanel({
   };
 
   return (
-    <View style={[styles.colorPickerPanel, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+    <View
+      style={[
+        styles.colorPickerPanel,
+        { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+      ]}
+    >
       <View
         style={styles.saturationSquare}
         onLayout={(event) => setSquareWidth(event.nativeEvent.layout.width)}
@@ -106,12 +132,30 @@ function ColorPickerPanel({
           updateHsv({ ...pickerRef.current.hsv, s: x / squareWidth, v: 1 - y / 176 });
         }}
       >
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: hueColor }]} />
-        <LinearGradient pointerEvents="none" colors={["#FFFFFF", "rgba(255,255,255,0)"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
-        <LinearGradient pointerEvents="none" colors={["rgba(0,0,0,0)", "#000000"]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
         <View
           pointerEvents="none"
-          style={[styles.squareCursor, { left: hsv.s * squareWidth - 9, top: (1 - hsv.v) * 176 - 9 }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: hueColor }]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={["#FFFFFF", "rgba(255,255,255,0)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(0,0,0,0)", "#000000"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.squareCursor,
+            { left: hsv.s * squareWidth - 9, top: (1 - hsv.v) * 176 - 9 },
+          ]}
         />
       </View>
 
@@ -120,8 +164,18 @@ function ColorPickerPanel({
         onLayout={(event) => setHueWidth(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
-        onResponderGrant={(event) => updateHsv({ ...pickerRef.current.hsv, h: Math.max(0, Math.min(1, event.nativeEvent.locationX / hueWidth)) * 360 })}
-        onResponderMove={(event) => updateHsv({ ...pickerRef.current.hsv, h: Math.max(0, Math.min(1, event.nativeEvent.locationX / hueWidth)) * 360 })}
+        onResponderGrant={(event) =>
+          updateHsv({
+            ...pickerRef.current.hsv,
+            h: Math.max(0, Math.min(1, event.nativeEvent.locationX / hueWidth)) * 360,
+          })
+        }
+        onResponderMove={(event) =>
+          updateHsv({
+            ...pickerRef.current.hsv,
+            h: Math.max(0, Math.min(1, event.nativeEvent.locationX / hueWidth)) * 360,
+          })
+        }
       >
         <LinearGradient
           pointerEvents="none"
@@ -130,7 +184,10 @@ function ColorPickerPanel({
           end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFill}
         />
-        <View pointerEvents="none" style={[styles.trackCursor, { left: (hsv.h / 360) * hueWidth - 8 }]} />
+        <View
+          pointerEvents="none"
+          style={[styles.trackCursor, { left: (hsv.h / 360) * hueWidth - 8 }]}
+        />
       </View>
 
       <View
@@ -138,14 +195,24 @@ function ColorPickerPanel({
         onLayout={(event) => setOpacityWidth(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
-        onResponderGrant={(event) => updateOpacity(Math.max(0, Math.min(1, event.nativeEvent.locationX / opacityWidth)))}
-        onResponderMove={(event) => updateOpacity(Math.max(0, Math.min(1, event.nativeEvent.locationX / opacityWidth)))}
+        onResponderGrant={(event) =>
+          updateOpacity(Math.max(0, Math.min(1, event.nativeEvent.locationX / opacityWidth)))
+        }
+        onResponderMove={(event) =>
+          updateOpacity(Math.max(0, Math.min(1, event.nativeEvent.locationX / opacityWidth)))
+        }
       >
         <View pointerEvents="none" style={styles.checkerboard}>
           {Array.from({ length: 4 }, (_, row) => (
             <View key={row} style={styles.checkerboardRow}>
               {Array.from({ length: 24 }, (_, column) => (
-                <View key={column} style={[styles.checkerCell, { backgroundColor: (row + column) % 2 ? "#777" : "#BDBDBD" }]} />
+                <View
+                  key={column}
+                  style={[
+                    styles.checkerCell,
+                    { backgroundColor: (row + column) % 2 ? "#777" : "#BDBDBD" },
+                  ]}
+                />
               ))}
             </View>
           ))}
@@ -161,9 +228,19 @@ function ColorPickerPanel({
       </View>
 
       <View style={styles.pickerFooter}>
-        <View style={[styles.colorPreview, { backgroundColor: hexToRgba(selectedHex, opacity) }]} />
-        <Text style={[styles.pickerHexText, { color: colors.text }]}>{selectedHex} · {Math.round(opacity * 100)}%</Text>
-        <TouchableOpacity style={styles.useColorButton} onPress={() => onApply(selectedHex, opacity)}>
+        <View
+          style={[
+            styles.colorPreview,
+            { backgroundColor: hexToRgba(selectedHex, opacity) },
+          ]}
+        />
+        <Text style={[styles.pickerHexText, { color: colors.text }]}>
+          {selectedHex} · {Math.round(opacity * 100)}%
+        </Text>
+        <TouchableOpacity
+          style={styles.useColorButton}
+          onPress={() => onApply(selectedHex, opacity)}
+        >
           <Text style={styles.useColorText}>Use color</Text>
         </TouchableOpacity>
       </View>
@@ -173,13 +250,18 @@ function ColorPickerPanel({
 
 function normalizeHexColor(input: string): string | null {
   let value = input.trim().replace("#", "");
-  if (/^[0-9a-fA-F]{3}$/.test(value)) value = value.split("").map((character) => character + character).join("");
+  if (/^[0-9a-fA-F]{3}$/.test(value)) {
+    value = value
+      .split("")
+      .map((character) => character + character)
+      .join("");
+  }
   if (!/^[0-9a-fA-F]{6}$/.test(value)) return null;
   return `#${value.toUpperCase()}`;
 }
 
 function AnimatedProfileBlock({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = React.useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -263,7 +345,6 @@ export default function ProfilePage() {
 
         let url: string | null = profile?.avatar_url ?? null;
 
-        // Photo chosen at sign-up that has not been uploaded yet
         if (!url && user.email) {
           url = await uploadPendingAvatar(user.id, user.email);
         }
@@ -293,14 +374,33 @@ export default function ProfilePage() {
       };
     }, [])
   );
+
   const colors: ProfileColors = isDarkMode
-    ? { background: ["#13131B", "#191923", "#25252D"], surface: "#20202B", surfaceAlt: "#191923", border: "#393944", text: "#F7F8FC", muted: "#AAAAB4", accent: "#A33622", inactive: "#B8B8C0" }
-    : { background: ["#FFFFFF", "#FAF6F3", "#F3F4F8"], surface: "#FFFFFF", surfaceAlt: "#FAF6F3", border: "#F0E8E3", text: "#13131B", muted: "#786A63", accent: "#A33622", inactive: "#77717A" };
+    ? {
+        background: ["#13131B", "#191923", "#25252D"],
+        surface: "#20202B",
+        surfaceAlt: "#191923",
+        border: "#393944",
+        text: "#F7F8FC",
+        muted: "#AAAAB4",
+        accent: "#A33622",
+        inactive: "#B8B8C0",
+      }
+    : {
+        background: ["#FFFFFF", "#FAF6F3", "#F3F4F8"],
+        surface: "#FFFFFF",
+        surfaceAlt: "#FAF6F3",
+        border: "#F0E8E3",
+        text: "#13131B",
+        muted: "#786A63",
+        accent: "#A33622",
+        inactive: "#77717A",
+      };
 
   const addCustomColor = (
     color: string,
     setSelectedColor: React.Dispatch<React.SetStateAction<string>>,
-    setCustomColors: React.Dispatch<React.SetStateAction<string[]>>,
+    setCustomColors: React.Dispatch<React.SetStateAction<string[]>>
   ) => {
     setSelectedColor(color);
     if (!GLOW_COLORS.includes(color)) {
@@ -320,7 +420,7 @@ export default function ProfilePage() {
     setCustomColors: React.Dispatch<React.SetStateAction<string[]>>,
     showPalette: boolean,
     setShowPalette: React.Dispatch<React.SetStateAction<boolean>>,
-    prefix: string,
+    prefix: string
   ) => (
     <>
       <View style={styles.colorControlsRow}>
@@ -334,7 +434,11 @@ export default function ProfilePage() {
           {[...GLOW_COLORS, ...customColors].map((color) => (
             <Pressable
               key={`${prefix}-${color}`}
-              style={[styles.colorSwatch, { backgroundColor: color }, selectedColor === color && styles.colorSwatchActive]}
+              style={[
+                styles.colorSwatch,
+                { backgroundColor: color },
+                selectedColor === color && styles.colorSwatchActive,
+              ]}
               onPress={() => {
                 setSelectedColor(color);
                 setSelectedOpacity(1);
@@ -347,7 +451,10 @@ export default function ProfilePage() {
           ))}
         </ScrollView>
         <TouchableOpacity
-          style={[styles.customPaletteButton, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
+          style={[
+            styles.customPaletteButton,
+            { borderColor: colors.border, backgroundColor: colors.surfaceAlt },
+          ]}
           onPress={() => setShowPalette((shown) => !shown)}
           accessibilityRole="button"
           accessibilityState={{ expanded: showPalette }}
@@ -381,7 +488,14 @@ export default function ProfilePage() {
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={7}
-          style={[styles.customColorInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
+          style={[
+            styles.customColorInput,
+            {
+              backgroundColor: colors.surfaceAlt,
+              borderColor: colors.border,
+              color: colors.text,
+            },
+          ]}
           accessibilityLabel="Enter a custom HEX color"
         />
         <TouchableOpacity
@@ -429,206 +543,287 @@ export default function ProfilePage() {
           onRefreshComplete={() => setAnimationVersion((version) => version + 1)}
         >
           <AnimatedProfileBlock key={`${animationVersion}-header`} delay={0}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Profile</Text>
-            <View style={styles.headerActions}>
-            <Pressable style={[styles.headerIconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.push("./help")}>
-              <Ionicons name="settings-outline" size={20} color={colors.accent} />
-            </Pressable>
-            <Pressable
-              style={[styles.modeToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              onPress={() => setIsDarkMode((current) => !current)}
-              accessibilityRole="switch"
-              accessibilityLabel={`Switch to ${isDarkMode ? "light" : "dark"} mode`}
-              accessibilityState={{ checked: isDarkMode }}
-            >
-              <Ionicons name={isDarkMode ? "moon" : "sunny-outline"} size={18} color={colors.accent} />
-              <View style={[styles.toggleTrack, { backgroundColor: isDarkMode ? colors.accent : "#D9D4D0" }]}>
-                <View style={[styles.toggleThumb, { alignSelf: isDarkMode ? "flex-end" : "flex-start" }]} />
+            <View style={styles.headerRow}>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>Profile</Text>
+              <View style={styles.headerActions}>
+                <Pressable
+                  style={[
+                    styles.headerIconBtn,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                  onPress={() =>
+                    Alert.alert(
+                      "Help & Support",
+                      "For help with an order, open My Orders. Additional support options are not available yet."
+                    )
+                  }
+                >
+                  <Ionicons name="settings-outline" size={20} color={colors.accent} />
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.modeToggle,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                  onPress={() => setIsDarkMode((current) => !current)}
+                  accessibilityRole="switch"
+                  accessibilityLabel={`Switch to ${isDarkMode ? "light" : "dark"} mode`}
+                  accessibilityState={{ checked: isDarkMode }}
+                >
+                  <Ionicons
+                    name={isDarkMode ? "moon" : "sunny-outline"}
+                    size={18}
+                    color={colors.accent}
+                  />
+                  <View
+                    style={[
+                      styles.toggleTrack,
+                      { backgroundColor: isDarkMode ? colors.accent : "#D9D4D0" },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        { alignSelf: isDarkMode ? "flex-end" : "flex-start" },
+                      ]}
+                    />
+                  </View>
+                </Pressable>
               </View>
-            </Pressable>
             </View>
-          </View>
           </AnimatedProfileBlock>
 
           <AnimatedProfileBlock key={`${animationVersion}-profile`} delay={55}>
-          <View style={[styles.profileCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.profileTopRow}>
-              <View style={styles.avatarWrap}>
-                <View style={[styles.avatarGlow, { backgroundColor: hexToRgba(avatarGlowColor, avatarGlowOpacity * 0.19) }]} />
-                <Image
-                  source={avatarUrl ? { uri: avatarUrl } : avatar}
-                  style={[
-                    styles.avatar,
-                    { borderColor: hexToRgba(avatarGlowColor, avatarGlowOpacity * 0.6), shadowColor: avatarGlowColor, shadowOpacity: 0.45 * avatarGlowOpacity },
-                  ]}
-                />
-              </View>
+            <View
+              style={[
+                styles.profileCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.profileTopRow}>
+                <View style={styles.avatarWrap}>
+                  <View
+                    style={[
+                      styles.avatarGlow,
+                      {
+                        backgroundColor: hexToRgba(avatarGlowColor, avatarGlowOpacity * 0.19),
+                      },
+                    ]}
+                  />
+                  <Image
+                    source={avatarUrl ? { uri: avatarUrl } : avatar}
+                    style={[
+                      styles.avatar,
+                      {
+                        borderColor: hexToRgba(avatarGlowColor, avatarGlowOpacity * 0.6),
+                        shadowColor: avatarGlowColor,
+                        shadowOpacity: 0.45 * avatarGlowOpacity,
+                      },
+                    ]}
+                  />
+                </View>
 
-              <View style={styles.profileTextWrap}>
-                <Text style={[styles.name, { color: colors.text }]}>{displayName}</Text>
-                <Text style={[styles.email, { color: colors.muted }]}>{displayEmail}</Text>
+                <View style={styles.profileTextWrap}>
+                  <Text style={[styles.name, { color: colors.text }]}>{displayName}</Text>
+                  <Text style={[styles.email, { color: colors.muted }]}>{displayEmail}</Text>
 
-                <View style={styles.badgeRow}>
-                  <View style={[styles.proBadge, { backgroundColor: hexToRgba(proBadgeColor, proBadgeOpacity) }]}>
-                    <Ionicons name="star" size={12} color="#fff" />
-                    <Text style={styles.proText}>Pro Member</Text>
+                  <View style={styles.badgeRow}>
+                    <View
+                      style={[
+                        styles.proBadge,
+                        { backgroundColor: hexToRgba(proBadgeColor, proBadgeOpacity) },
+                      ]}
+                    >
+                      <Ionicons name="star" size={12} color="#fff" />
+                      <Text style={styles.proText}>Pro Member</Text>
+                    </View>
                   </View>
                 </View>
               </View>
+
+              <View style={styles.statsRow}>
+                <View
+                  style={[
+                    styles.statCard,
+                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.statLabel, { color: colors.muted }]}>Orders</Text>
+                  <Text style={[styles.statNumber, { color: colors.text }]}>{totalOrders}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statCard,
+                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.statLabel, { color: colors.muted }]}>Active</Text>
+                  <Text style={[styles.statNumber, { color: colors.text }]}>{activeOrders}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statCard,
+                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.statLabel, { color: colors.muted }]}>Saved</Text>
+                  <Text style={[styles.statNumber, { color: colors.text }]}>{favoriteCount}</Text>
+                </View>
+              </View>
             </View>
-
-            <View style={styles.statsRow}>
-                <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.statLabel, { color: colors.muted }]}>Orders</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>{totalOrders}</Text>
-
-              </View>
-              <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.statLabel, { color: colors.muted }]}>Active</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>{activeOrders}</Text>
-
-              </View>
-              <View style={[styles.statCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.statLabel, { color: colors.muted }]}>Saved</Text>
-                <Text style={[styles.statNumber, { color: colors.text }]}>{favoriteCount}</Text>
-
-              </View>
-            </View>
-          </View>
           </AnimatedProfileBlock>
 
           <AnimatedProfileBlock key={`${animationVersion}-account`} delay={110}>
-          <Text style={[styles.sectionHeading, { color: colors.text }]}>Account</Text>
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <OptionRow
-              colors={colors}
-              icon="list-outline"
-              label="My Orders"
-              onPress={() => router.push("./cart")}
-            />
-            <Divider colors={colors} />
-            <OptionRow
-              colors={colors}
-              icon="heart-outline"
-              label="Favorites"
-              onPress={() => router.push("/favourite")}
-            />
-            <Divider colors={colors} />
-            <OptionRow
-              colors={colors}
-              icon="card-outline"
-              label="Payment Methods"
-              onPress={() => router.push("./payment-methods")}
-            />
+            <Text style={[styles.sectionHeading, { color: colors.text }]}>Account</Text>
+            <View
+              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <OptionRow
+                colors={colors}
+                icon="list-outline"
+                label="My Orders"
+                onPress={() => router.push("/cart")}
+              />
+              <Divider colors={colors} />
+              <OptionRow
+                colors={colors}
+                icon="heart-outline"
+                label="Favorites"
+                onPress={() => router.push("/favourite")}
+              />
+              <Divider colors={colors} />
+              <OptionRow
+                colors={colors}
+                icon="card-outline"
+                label="Payment Methods"
+                onPress={() =>
+                  Alert.alert(
+                    "Payment Methods",
+                    "Wheelix currently supports cash payments at the shop."
+                  )
+                }
+              />
 
+              <Divider colors={colors} />
+              <OptionRow
+                colors={colors}
+                icon="color-palette-outline"
+                label="Border / Shadow Color"
+                onPress={() => setShowGlowOptions((prev) => !prev)}
+              />
 
-            <Divider colors={colors} />
-            <OptionRow
-              colors={colors}
-              icon="color-palette-outline"
-              label="Border / Shadow Color"
-              onPress={() => setShowGlowOptions((prev) => !prev)}
-            />
+              {showGlowOptions &&
+                renderColorSwatches(
+                  avatarGlowColor,
+                  setAvatarGlowColor,
+                  avatarGlowOpacity,
+                  setAvatarGlowOpacity,
+                  customGlowColors,
+                  setCustomGlowColors,
+                  showGlowPalette,
+                  setShowGlowPalette,
+                  "border"
+                )}
 
-            {showGlowOptions && (
-              renderColorSwatches(
-                avatarGlowColor,
-                setAvatarGlowColor,
-                avatarGlowOpacity,
-                setAvatarGlowOpacity,
-                customGlowColors,
-                setCustomGlowColors,
-                showGlowPalette,
-                setShowGlowPalette,
-                "border",
-              )
-            )}
+              <Divider colors={colors} />
+              <OptionRow
+                colors={colors}
+                icon="star-outline"
+                label="Pro Member Color"
+                onPress={() => setShowProOptions((prev) => !prev)}
+              />
 
-
-
-            <Divider colors={colors} />
-            <OptionRow
-              colors={colors}
-              icon="star-outline"
-              label="Pro Member Color"
-              onPress={() => setShowProOptions((prev) => !prev)}
-            />
-
-            {showProOptions && (
-              renderColorSwatches(
-                proBadgeColor,
-                setProBadgeColor,
-                proBadgeOpacity,
-                setProBadgeOpacity,
-                customProColors,
-                setCustomProColors,
-                showProPalette,
-                setShowProPalette,
-                "pro",
-              )
-            )}
-          </View>
+              {showProOptions &&
+                renderColorSwatches(
+                  proBadgeColor,
+                  setProBadgeColor,
+                  proBadgeOpacity,
+                  setProBadgeOpacity,
+                  customProColors,
+                  setCustomProColors,
+                  showProPalette,
+                  setShowProPalette,
+                  "pro"
+                )}
+            </View>
           </AnimatedProfileBlock>
 
           <AnimatedProfileBlock key={`${animationVersion}-support`} delay={165}>
-          <Text style={[styles.sectionHeading, { color: colors.text }]}>Support</Text>
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Pressable
-              style={styles.optionRow}
-              onPress={() => setNotificationsEnabled((enabled) => !enabled)}
-              accessibilityRole="switch"
-              accessibilityLabel="Notifications"
-              accessibilityState={{ checked: notificationsEnabled }}
+            <Text style={[styles.sectionHeading, { color: colors.text }]}>Support</Text>
+            <View
+              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
-              <View style={styles.optionLeft}>
-                <View style={[styles.optionIconWrap, { backgroundColor: isDarkSurface(colors) }]}>
-                  <Ionicons name="notifications-outline" size={18} color={colors.accent} />
+              <Pressable
+                style={styles.optionRow}
+                onPress={() => setNotificationsEnabled((enabled) => !enabled)}
+                accessibilityRole="switch"
+                accessibilityLabel="Notifications"
+                accessibilityState={{ checked: notificationsEnabled }}
+              >
+                <View style={styles.optionLeft}>
+                  <View style={[styles.optionIconWrap, { backgroundColor: isDarkSurface(colors) }]}>
+                    <Ionicons name="notifications-outline" size={18} color={colors.accent} />
+                  </View>
+                  <Text style={[styles.optionText, { color: colors.text }]}>Notifications</Text>
                 </View>
-                <Text style={[styles.optionText, { color: colors.text }]}>Notifications</Text>
-              </View>
-              <View style={[styles.notificationSwitch, { backgroundColor: notificationsEnabled ? colors.accent : colors.border }]}>
-                <View style={[styles.notificationSwitchThumb, { alignSelf: notificationsEnabled ? "flex-end" : "flex-start" }]} />
-              </View>
-            </Pressable>
-            <Divider colors={colors} />
-            <OptionRow
-              colors={colors}
-              icon="help-circle-outline"
-              label="Help & Support"
-              onPress={() => router.push("./help")}
-            />
-          </View>
+                <View
+                  style={[
+                    styles.notificationSwitch,
+                    { backgroundColor: notificationsEnabled ? colors.accent : colors.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.notificationSwitchThumb,
+                      { alignSelf: notificationsEnabled ? "flex-end" : "flex-start" },
+                    ]}
+                  />
+                </View>
+              </Pressable>
+              <Divider colors={colors} />
+              <OptionRow
+                colors={colors}
+                icon="help-circle-outline"
+                label="Help & Support"
+                onPress={() =>
+                  Alert.alert(
+                    "Help & Support",
+                    "For help with an order, open My Orders. Additional support options are not available yet."
+                  )
+                }
+              />
+            </View>
           </AnimatedProfileBlock>
 
           <AnimatedProfileBlock key={`${animationVersion}-logout`} delay={220}>
-          <Pressable
-            onPress={async () => {
-              await supabase.auth.signOut();
-              router.replace("/login");
-            }}
-            android_ripple={{ color: "rgba(226,55,68,0.15)" }}
-            style={({ pressed }) => StyleSheet.flatten([
-              styles.logoutBtn,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-              pressed && { backgroundColor: isDarkMode ? "#30232A" : "#FFF4F5" },
-            ])}
-            accessibilityRole="button"
-            accessibilityLabel="Logout"
-          >
-            <View style={styles.logoutContent}>
-              <Ionicons
-                name="log-out-outline"
-                size={18}
-                color={colors.accent}
-                style={{ marginRight: 10 }}
-              />
-              <Text style={[styles.logoutText, { color: colors.accent }]}>Logout</Text>
-            </View>
-          </Pressable>
+            <Pressable
+              onPress={async () => {
+                await supabase.auth.signOut();
+                router.replace("/login");
+              }}
+              android_ripple={{ color: "rgba(226,55,68,0.15)" }}
+              style={({ pressed }) =>
+                StyleSheet.flatten([
+                  styles.logoutBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  pressed && { backgroundColor: isDarkMode ? "#30232A" : "#FFF4F5" },
+                ])
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Logout"
+            >
+              <View style={styles.logoutContent}>
+                <Ionicons
+                  name="log-out-outline"
+                  size={18}
+                  color={colors.accent}
+                  style={{ marginRight: 10 }}
+                />
+                <Text style={[styles.logoutText, { color: colors.accent }]}>Logout</Text>
+              </View>
+            </Pressable>
           </AnimatedProfileBlock>
         </RefreshableScrollView>
-
       </LinearGradient>
     </SafeAreaView>
   );
@@ -640,7 +835,7 @@ function OptionRow({
   onPress,
   colors,
 }: {
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress?: () => void;
   colors: ProfileColors;
@@ -649,7 +844,7 @@ function OptionRow({
     <TouchableOpacity style={styles.optionRow} onPress={onPress}>
       <View style={styles.optionLeft}>
         <View style={[styles.optionIconWrap, { backgroundColor: isDarkSurface(colors) }]}>
-          <Ionicons name={icon as any} size={18} color={colors.accent} />
+          <Ionicons name={icon} size={18} color={colors.accent} />
         </View>
         <Text style={[styles.optionText, { color: colors.text }]}>{label}</Text>
       </View>
@@ -668,7 +863,6 @@ function Divider({ colors }: { colors: ProfileColors }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#101018" },
-
   topGlow: {
     position: "absolute",
     top: -110,
@@ -678,13 +872,11 @@ const styles = StyleSheet.create({
     borderRadius: 120,
     backgroundColor: "rgba(226, 55, 68, 0.18)",
   },
-
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 140,
   },
-
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -735,7 +927,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#FFFFFF",
   },
-
   profileCard: {
     borderRadius: 20,
     backgroundColor: "#FFFFFF",
@@ -835,7 +1026,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
-
   sectionHeading: {
     marginTop: 4,
     marginBottom: 8,
@@ -844,7 +1034,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.3,
   },
-
   card: {
     backgroundColor: "#fff",
     borderRadius: 16,
@@ -853,7 +1042,6 @@ const styles = StyleSheet.create({
     borderColor: "#EAECF3",
     marginBottom: 12,
   },
-
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -892,7 +1080,6 @@ const styles = StyleSheet.create({
     color: "#232737",
     fontSize: 14,
   },
-
   divider: {
     height: 1,
     backgroundColor: "#EEF1F7",
@@ -1028,7 +1215,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   checkerboard: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "column",
   },
   checkerboardRow: {
@@ -1067,7 +1254,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
   },
-
   logoutBtn: {
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
@@ -1088,9 +1274,4 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 16,
   },
-  logoutBtnPressed: {
-    backgroundColor: "#FFF4F5",
-    borderColor: "#F4CFD2",
-  },
-
 });

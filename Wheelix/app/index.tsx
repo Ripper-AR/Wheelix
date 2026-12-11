@@ -1,16 +1,9 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { Link } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Easing,
-  Image,
-  Pressable,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function IndexScreen() {
   const [showGetStarted, setShowGetStarted] = useState(false);
@@ -48,42 +41,48 @@ export default function IndexScreen() {
   }, [buttonRise, fadeAnim, logoScale]);
 
   return (
-    <LinearGradient colors={["#31405A", "#3F5170", "#576D90"]} style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <View style={styles.topGlow} />
-      <View style={styles.bottomGlow} />
+    <SafeAreaView style={styles.safe}>
+      <LinearGradient colors={["#31405A", "#3F5170", "#576D90"]} style={styles.container}>
+        <StatusBar style="light" />
+        <View style={styles.topGlow} />
+        <View style={styles.bottomGlow} />
 
-      <Animated.View
-        style={[
-          styles.centerContent,
-          { opacity: fadeAnim, transform: [{ scale: logoScale }] },
-        ]}
-      >
-        <Image
-          source={require("../assets/logos/FullWheel.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <Text style={styles.brandName}>Wheelix</Text>
-        <Text style={styles.brandTagline}>Drive care in one smooth experience</Text>
-      </Animated.View>
+        <Animated.View
+          style={[
+            styles.centerContent,
+            { opacity: fadeAnim, transform: [{ scale: logoScale }] },
+          ]}
+        >
+          <Image
+            source={require("../assets/logos/FullWheel.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.brandName}>Wheelix</Text>
+          <Text style={styles.brandTagline}>Drive care in one smooth experience</Text>
+        </Animated.View>
 
-      <View style={styles.bottomWrap}>
-        {showGetStarted && (
-          <Animated.View style={{ transform: [{ translateY: buttonRise }] }}>
-            <Link href="/login" asChild>
-              <Pressable style={styles.ctaButton}>
-                <Text style={styles.ctaText}>Get Started</Text>
-              </Pressable>
-            </Link>
-          </Animated.View>
-        )}
-      </View>
-    </LinearGradient>
+        <View style={styles.bottomWrap}>
+          {showGetStarted && (
+            <Animated.View style={{ transform: [{ translateY: buttonRise }] }}>
+              <Link href="/login" asChild>
+                <Pressable style={styles.ctaButton}>
+                  <Text style={styles.ctaText}>Get Started</Text>
+                </Pressable>
+              </Link>
+            </Animated.View>
+          )}
+        </View>
+      </LinearGradient>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: "#31405A",
+  },
   container: {
     flex: 1,
   },
@@ -98,7 +97,7 @@ const styles = StyleSheet.create({
   },
   bottomGlow: {
     position: "absolute",
-    bottom: -140, 
+    bottom: -140,
     left: -100,
     width: 300,
     height: 300,

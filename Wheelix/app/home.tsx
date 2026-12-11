@@ -1,5 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, useFocusEffect, usePathname, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect, usePathname, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,25 +11,22 @@ import {
   Easing,
   FlatList,
   Image,
+  Modal,
+  StatusBar as NativeStatusBar,
   PanResponder,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar as NativeStatusBar,
   StyleSheet,
   Text,
   ToastAndroid,
   TouchableOpacity,
   View,
-  Modal,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
-import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useFavorites } from "../context/FavoritesContext";
 import RefreshableScrollView from "../components/RefreshableScrollView";
-import { supabase } from "../lib/supabase";
+import { useFavorites } from "../context/FavoritesContext";
 import {
   ApprovedShop,
   CategoryRecord,
@@ -35,6 +34,7 @@ import {
   fetchApprovedShops,
   getShopImageSource,
 } from "../lib/marketplace";
+import { supabase } from "../lib/supabase";
 
 const { width } = Dimensions.get("screen");
 const DRAWER_WIDTH = width * 0.7;
@@ -104,6 +104,9 @@ const Home = () => {
 
   const [location, setLocation] = useState(LOCATIONS[0]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(false);
+  drawerOpenRef.current = drawerOpen;
+
   const anim = useRef(new Animated.Value(0)).current;
   const lastBackPress = useRef(0);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -159,12 +162,9 @@ const Home = () => {
     [filteredShops]
   );
 
-  const nearbyOrRecentShops = useMemo(
-    () => [...filteredShops].reverse(),
-    [filteredShops]
-  );
+  const nearbyOrRecentShops = useMemo(() => [...filteredShops].reverse(), [filteredShops]);
 
-  const openDrawer = () => {
+  const openDrawer = useCallback(() => {
     setDrawerOpen(true);
     Animated.timing(anim, {
       toValue: 1,
@@ -172,7 +172,7 @@ const Home = () => {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  };
+  }, [anim]);
 
   const closeDrawer = useCallback(() => {
     Animated.timing(anim, {
@@ -188,7 +188,7 @@ const Home = () => {
       if (Platform.OS !== "android") return;
 
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-        if (drawerOpen) {
+        if (drawerOpenRef.current) {
           closeDrawer();
           return true;
         }
@@ -205,16 +205,18 @@ const Home = () => {
       });
 
       return () => subscription.remove();
-    }, [closeDrawer, drawerOpen])
+    }, [closeDrawer])
   );
 
   const drawerSwipeResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gesture) =>
-        !drawerOpen && gesture.dx > 8 && Math.abs(gesture.dy) < 60,
+        !drawerOpenRef.current && gesture.dx > 8 && Math.abs(gesture.dy) < 60,
       onPanResponderRelease: (_, gesture) => {
-        if (gesture.dx > 32 && Math.abs(gesture.dy) < 70) openDrawer();
+        if (!drawerOpenRef.current && gesture.dx > 32 && Math.abs(gesture.dy) < 70) {
+          openDrawer();
+        }
       },
     })
   ).current;
@@ -228,29 +230,6 @@ const Home = () => {
     inputRange: [0, 1],
     outputRange: [0, 0.35],
   });
-
-  const bottomTranslate = useRef(new Animated.Value(0)).current;
-  const prevScrollY = useRef(0);
-  const hideThreshold = 6;
-  const hideAmount = BOTTOM_BAR_HEIGHT + BOTTOM_BAR_BOTTOM + 8;
-
-  const handleScroll = (y: number) => {
-    const dy = y - prevScrollY.current;
-    if (dy > hideThreshold) {
-      Animated.timing(bottomTranslate, {
-        toValue: hideAmount,
-        duration: 180,
-        useNativeDriver: true,
-      }).start();
-    } else if (dy < -hideThreshold) {
-      Animated.timing(bottomTranslate, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      }).start();
-    }
-    prevScrollY.current = y;
-  };
 
   const renderCard = (shop: ApprovedShop, index: number) => {
     const primaryBranch = shop.branches[0];
@@ -343,7 +322,12 @@ const Home = () => {
           onRequestClose={() => setShowLocationModal(false)}
         >
           <Pressable style={styles.modalOverlay} onPress={() => setShowLocationModal(false)}>
-            <View style={[styles.modalContent, { backgroundColor: colors.modal, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.modalContent,
+                { backgroundColor: colors.modal, borderColor: colors.border },
+              ]}
+            >
               {LOCATIONS.map((l) => (
                 <Pressable
                   key={l}
@@ -361,8 +345,6 @@ const Home = () => {
 
         <RefreshableScrollView
           contentContainerStyle={[styles.content, { paddingBottom: BOTTOM_BAR_TOTAL_SPACE }]}
-          onScroll={({ nativeEvent }) => handleScroll(nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
           onRefreshComplete={() => {
             void loadData();
           }}
@@ -387,7 +369,10 @@ const Home = () => {
                   accessibilityRole="button"
                   accessibilityLabel="Map"
                   onPress={() => router.push("/map")}
-                  style={[styles.headerIconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  style={[
+                    styles.headerIconButton,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
                 >
                   <Ionicons name="map-outline" size={20} color="#A33622" />
                 </Pressable>
@@ -396,18 +381,38 @@ const Home = () => {
                   accessibilityLabel={`Switch to ${isDarkMode ? "light" : "dark"} mode`}
                   accessibilityState={{ checked: isDarkMode }}
                   onPress={() => setIsDarkMode((current) => !current)}
-                  style={[styles.modeToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  style={[
+                    styles.modeToggle,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
                 >
-                  <Ionicons name={isDarkMode ? "moon" : "sunny-outline"} size={18} color="#A33622" />
-                  <View style={[styles.modeToggleTrack, { backgroundColor: isDarkMode ? "#A33622" : "#D9D4D0" }]}>
-                    <View style={[styles.modeToggleThumb, { alignSelf: isDarkMode ? "flex-end" : "flex-start" }]} />
+                  <Ionicons
+                    name={isDarkMode ? "moon" : "sunny-outline"}
+                    size={18}
+                    color="#A33622"
+                  />
+                  <View
+                    style={[
+                      styles.modeToggleTrack,
+                      { backgroundColor: isDarkMode ? "#A33622" : "#D9D4D0" },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.modeToggleThumb,
+                        { alignSelf: isDarkMode ? "flex-end" : "flex-start" },
+                      ]}
+                    />
                   </View>
                 </Pressable>
               </View>
             </View>
 
             <Pressable
-              style={[styles.locationBox, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[
+                styles.locationBox,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
               onPress={() => setShowLocationModal(true)}
             >
               <View>
@@ -425,7 +430,10 @@ const Home = () => {
               {categories.map((cat, index) => (
                 <AnimatedHomeItem key={cat.id} delay={index * 55}>
                   <TouchableOpacity
-                    style={[styles.serviceItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    style={[
+                      styles.serviceItem,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
                     onPress={() =>
                       router.push({
                         pathname: "/services",
@@ -434,7 +442,10 @@ const Home = () => {
                     }
                   >
                     <Text style={styles.serviceEmoji}>{cat.icon || "🔧"}</Text>
-                    <Text style={[styles.serviceText, { color: colors.serviceText }]} numberOfLines={1}>
+                    <Text
+                      style={[styles.serviceText, { color: colors.serviceText }]}
+                      numberOfLines={1}
+                    >
                       {cat.name}
                     </Text>
                   </TouchableOpacity>
@@ -448,7 +459,12 @@ const Home = () => {
               <ActivityIndicator color="#A33622" />
             </View>
           ) : loadError ? (
-            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
               <Text style={[styles.emptyTitle, { color: colors.text }]}>Could not load shops</Text>
               <Text style={[styles.emptySub, { color: colors.muted }]}>{loadError}</Text>
               <TouchableOpacity style={styles.viewButton} onPress={() => void loadData()}>
@@ -456,7 +472,12 @@ const Home = () => {
               </TouchableOpacity>
             </View>
           ) : filteredShops.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
               <Text style={[styles.emptyTitle, { color: colors.text }]}>No approved shops yet</Text>
               <Text style={[styles.emptySub, { color: colors.muted }]}>
                 Approved shops with active services in {location} will appear here.
@@ -706,7 +727,13 @@ const styles = StyleSheet.create({
   },
   serviceEmoji: { fontSize: 22 },
   serviceText: { fontSize: 11, marginTop: 4, color: "#555", fontWeight: "600" },
-  sectionTitle: { fontSize: 16, fontWeight: "700", color: "#F7F8FC", marginBottom: 12, paddingHorizontal: 10 },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#F7F8FC",
+    marginBottom: 12,
+    paddingHorizontal: 10,
+  },
   card: {
     width: Math.min(260, width * 0.7),
     backgroundColor: "#FFFFFF",
@@ -793,6 +820,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 999,
   },
-  modalContent: { backgroundColor: "#fff", width: "80%", borderRadius: 16, padding: 20, borderWidth: 1 },
+  modalContent: {
+    backgroundColor: "#fff",
+    width: "80%",
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+  },
   modalText: { fontSize: 16, color: "#333", paddingVertical: 8 },
 });

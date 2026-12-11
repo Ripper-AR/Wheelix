@@ -1,9 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import { LinearGradient } from "expo-linear-gradient";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { savePendingAvatar } from "@/lib/avatar";
 import {
   Alert,
   Animated,
@@ -13,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,7 +20,18 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { savePendingAvatar } from "@/lib/avatar";
+import { supabase } from "@/lib/supabase";
+
+type FormErrors = {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+  confirmPassword?: string;
+};
 
 const Signup = () => {
   const router = useRouter();
@@ -35,14 +44,7 @@ const Signup = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{
-    firstName?: string;
-    lastName?: string;
-    email?: string;
-    phone?: string;
-    password?: string;
-    confirmPassword?: string;
-  }>({});
+  const [errors, setErrors] = useState<FormErrors>({});
   const [appearAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -54,38 +56,69 @@ const Signup = () => {
     }).start();
   }, [appearAnim]);
 
+  const clearError = (field: keyof FormErrors) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  };
+
   const pickImage = async () => {
+    if (submitting) return;
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      alert("Permission to access gallery is required");
+      Alert.alert(
+        "Permission Required",
+        "Please allow access to your photo library to upload a profile picture."
+      );
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.5,
     });
 
-    if (!result.canceled) {
+    if (!result.canceled && result.assets.length > 0) {
       setImage(result.assets[0].uri);
     }
   };
 
+  const handleAvatarPress = () => {
+    if (!image) {
+      pickImage();
+      return;
+    }
+
+    Alert.alert("Profile Photo", "What would you like to do?", [
+      { text: "Change Photo", onPress: pickImage },
+      { text: "Remove Photo", style: "destructive", onPress: () => setImage(null) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
   const handleSignup = async () => {
+    if (submitting) return;
     Keyboard.dismiss();
-    const newErrors: typeof errors = {};
+
+    const newErrors: FormErrors = {};
+    const normalizedEmail = email.trim().toLowerCase();
+    const phoneDigits = phone.replace(/[\s()-]/g, "");
 
     if (!firstName.trim()) newErrors.firstName = "First name is required";
     if (!lastName.trim()) newErrors.lastName = "Last name is required";
 
-    if (!email.trim()) newErrors.email = "Email is required";
-    else if (!/^\S+@\S+\.\S+$/.test(email.trim())) newErrors.email = "Enter a valid email address";
+    if (!normalizedEmail) {
+      newErrors.email = "Email is required";
+    } else if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
+      newErrors.email = "Enter a valid email address";
+    }
 
-    const phoneDigits = phone.replace(/[\s-]/g, "");
-    if (!phoneDigits) newErrors.phone = "Phone is required";
-    else if (!/^\+?\d{8,15}$/.test(phoneDigits)) newErrors.phone = "Enter a valid phone number";
+    if (!phoneDigits) {
+      newErrors.phone = "Phone is required";
+    } else if (!/^\+?\d{8,15}$/.test(phoneDigits)) {
+      newErrors.phone = "Enter a valid phone number";
+    }
 
     if (!password) {
       newErrors.password = "Password is required";
@@ -99,37 +132,54 @@ const Signup = () => {
       newErrors.password = "Use 8+ characters with upper, lower, a number and a symbol";
     }
 
-    if (!confirmPassword) newErrors.confirmPassword = "Confirm your password";
-    else if (password !== confirmPassword) newErrors.confirmPassword = "Passwords do not match";
+    if (!confirmPassword) {
+      newErrors.confirmPassword = "Confirm your password";
+    } else if (password !== confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match";
+    }
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
     setSubmitting(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          phone: phoneDigits,
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          data: {
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+            phone: phoneDigits,
+          },
         },
-      },
-    });
-    setSubmitting(false);
+      });
 
-    if (error) {
-      Alert.alert("Could not create account", "If you already registered, try logging in instead.");
-      return;
-    }
-    // Remember the chosen photo; it is uploaded when the user opens their profile
-    if (image) await savePendingAvatar(email.trim(), image);
-    if (data.session) {
-      router.replace("/onboarding");
-    } else {
-      Alert.alert("Check your email", "We sent you a link to confirm your account.");
-      router.replace("/login");
+      if (error) {
+        const alreadyExists = /already registered|already exists/i.test(error.message);
+        Alert.alert(
+          "Could not create account",
+          alreadyExists
+            ? "An account with this email already exists. Try logging in instead."
+            : error.message || "Something went wrong. Please try again."
+        );
+        return;
+      }
+
+      if (image) {
+        await savePendingAvatar(normalizedEmail, image);
+      }
+
+      if (data.session) {
+        router.replace("/onboarding");
+      } else {
+        Alert.alert("Check your email", "We sent you a link to confirm your account.");
+        router.replace("/login");
+      }
+    } catch {
+      Alert.alert("Connection Error", "Please check your internet connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -138,7 +188,10 @@ const Signup = () => {
       <LinearGradient colors={["#fff8f3", "#ffffff"]} style={StyleSheet.absoluteFill} />
       <View style={styles.bgBlob} />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <Animated.View
@@ -160,7 +213,7 @@ const Signup = () => {
               <View style={styles.loginRow}>
                 <Text style={styles.loginText}>Already have an account?</Text>
                 <Link href="/login" asChild>
-                  <TouchableOpacity>
+                  <TouchableOpacity disabled={submitting}>
                     <Text style={styles.loginLink}> Login</Text>
                   </TouchableOpacity>
                 </Link>
@@ -169,9 +222,18 @@ const Signup = () => {
               <Text style={styles.title}>Create Account</Text>
               <Text style={styles.subtitle}>Join Wheelix and start booking in seconds</Text>
 
-              <Pressable style={styles.avatarContainer} onPress={pickImage}>
+              <Pressable
+                style={styles.avatarContainer}
+                onPress={handleAvatarPress}
+                disabled={submitting}
+              >
                 {image ? (
-                  <Image source={{ uri: image }} style={styles.avatarImage} />
+                  <>
+                    <Image source={{ uri: image }} style={styles.avatarImage} />
+                    <View style={styles.editBadge}>
+                      <Ionicons name="pencil" size={13} color="#fff" />
+                    </View>
+                  </>
                 ) : (
                   <>
                     <Ionicons name="camera-outline" size={28} color="#a33622" />
@@ -181,94 +243,167 @@ const Signup = () => {
               </Pressable>
 
               <View style={styles.row}>
-                <View style={[styles.inputContainer, styles.halfInput]}>
-                  <TextInput
-                    placeholder="First name"
-                    placeholderTextColor="#9b8d85"
-                    value={firstName}
-                    onChangeText={setFirstName}
-                    style={styles.input}
-                  />
+                <View style={styles.halfColumn}>
+                  <View
+                    style={[
+                      styles.inputContainer,
+                      errors.firstName && styles.inputContainerError,
+                    ]}
+                  >
+                    <TextInput
+                      placeholder="First name"
+                      placeholderTextColor="#9b8d85"
+                      autoCapitalize="words"
+                      textContentType="givenName"
+                      value={firstName}
+                      onChangeText={(text) => {
+                        setFirstName(text);
+                        clearError("firstName");
+                      }}
+                      style={styles.input}
+                    />
+                  </View>
+                  {!!errors.firstName && <Text style={styles.errorText}>{errors.firstName}</Text>}
                 </View>
-                <View style={[styles.inputContainer, styles.halfInput]}>
-                  <TextInput
-                    placeholder="Last name"
-                    placeholderTextColor="#9b8d85"
-                    value={lastName}
-                    onChangeText={setLastName}
-                    style={styles.input}
-                  />
+
+                <View style={styles.halfColumn}>
+                  <View
+                    style={[
+                      styles.inputContainer,
+                      errors.lastName && styles.inputContainerError,
+                    ]}
+                  >
+                    <TextInput
+                      placeholder="Last name"
+                      placeholderTextColor="#9b8d85"
+                      autoCapitalize="words"
+                      textContentType="familyName"
+                      value={lastName}
+                      onChangeText={(text) => {
+                        setLastName(text);
+                        clearError("lastName");
+                      }}
+                      style={styles.input}
+                    />
+                  </View>
+                  {!!errors.lastName && <Text style={styles.errorText}>{errors.lastName}</Text>}
                 </View>
               </View>
-              {!!errors.firstName && <Text style={styles.errorText}>{errors.firstName}</Text>}
-              {!!errors.lastName && <Text style={styles.errorText}>{errors.lastName}</Text>}
 
-              <View style={styles.inputContainer}>
+              <View style={[styles.inputContainer, errors.email && styles.inputContainerError]}>
                 <Ionicons name="mail-outline" size={19} color="#a33622" style={styles.leftIcon} />
                 <TextInput
                   placeholder="Email address"
                   placeholderTextColor="#9b8d85"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="emailAddress"
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(text) => {
+                    setEmail(text);
+                    clearError("email");
+                  }}
                   style={styles.input}
                 />
               </View>
               {!!errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
 
-              <View style={styles.inputContainer}>
+              <View style={[styles.inputContainer, errors.phone && styles.inputContainerError]}>
                 <Ionicons name="call-outline" size={19} color="#a33622" style={styles.leftIcon} />
                 <TextInput
                   placeholder="Phone number"
                   placeholderTextColor="#9b8d85"
                   keyboardType="phone-pad"
+                  textContentType="telephoneNumber"
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(text) => {
+                    setPhone(text);
+                    clearError("phone");
+                  }}
                   style={styles.input}
                 />
               </View>
               {!!errors.phone && <Text style={styles.errorText}>{errors.phone}</Text>}
 
-              <View style={styles.inputContainer}>
-                <Ionicons name="lock-closed-outline" size={19} color="#a33622" style={styles.leftIcon} />
+              <View style={[styles.inputContainer, errors.password && styles.inputContainerError]}>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={19}
+                  color="#a33622"
+                  style={styles.leftIcon}
+                />
                 <TextInput
                   placeholder="Password"
                   placeholderTextColor="#9b8d85"
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="newPassword"
                   value={password}
-                  onChangeText={setPassword}
-                  style={styles.input}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    clearError("password");
+                  }}
+                  style={[styles.input, styles.passwordInput]}
                 />
-                <Pressable style={styles.eyeIcon} onPress={() => setShowPassword((prev) => !prev)}>
+                <Pressable
+                  style={styles.eyeIcon}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  hitSlop={8}
+                >
                   <Ionicons name={showPassword ? "eye" : "eye-off"} size={22} color="#a33622" />
                 </Pressable>
               </View>
               {!!errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
 
-              <View style={styles.inputContainer}>
-                <Ionicons name="lock-closed-outline" size={19} color="#a33622" style={styles.leftIcon} />
+              <View
+                style={[
+                  styles.inputContainer,
+                  errors.confirmPassword && styles.inputContainerError,
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={19}
+                  color="#a33622"
+                  style={styles.leftIcon}
+                />
                 <TextInput
                   placeholder="Confirm Password"
                   placeholderTextColor="#9b8d85"
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="newPassword"
                   value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  style={styles.input}
+                  onChangeText={(text) => {
+                    setConfirmPassword(text);
+                    clearError("confirmPassword");
+                  }}
+                  style={[styles.input, styles.passwordInput]}
                 />
-                <Pressable style={styles.eyeIcon} onPress={() => setShowPassword((prev) => !prev)}>
+                <Pressable
+                  style={styles.eyeIcon}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  hitSlop={8}
+                >
                   <Ionicons name={showPassword ? "eye" : "eye-off"} size={22} color="#a33622" />
                 </Pressable>
               </View>
-              {!!errors.confirmPassword && <Text style={styles.errorText}>{errors.confirmPassword}</Text>}
+              {!!errors.confirmPassword && (
+                <Text style={styles.errorText}>{errors.confirmPassword}</Text>
+              )}
 
               <TouchableOpacity
-                style={styles.signupButton}
+                style={[styles.signupButton, submitting && styles.signupButtonDisabled]}
                 onPress={handleSignup}
                 disabled={submitting}
                 activeOpacity={0.9}
               >
-                <Text style={styles.signupButtonText}>{submitting ? "Creating..." : "Sign Up"}</Text>
+                <Text style={styles.signupButtonText}>
+                  {submitting ? "Creating..." : "Sign Up"}
+                </Text>
               </TouchableOpacity>
             </Animated.View>
           </ScrollView>
@@ -328,6 +463,19 @@ const styles = StyleSheet.create({
   },
   avatarImage: { width: 112, height: 112, borderRadius: 20 },
   avatarText: { marginTop: 6, fontSize: 12, color: "#a33622", fontWeight: "600" },
+  editBadge: {
+    position: "absolute",
+    bottom: -6,
+    right: -6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#a33622",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
   inputContainer: {
     backgroundColor: "#faf6f3",
     borderRadius: 14,
@@ -339,11 +487,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#efe6e0",
   },
+  inputContainerError: {
+    borderColor: "#c92626",
+  },
   input: { height: 50, fontSize: 15, color: "#1e1a18", flex: 1 },
+  passwordInput: { paddingRight: 34 },
   leftIcon: { marginRight: 8 },
   eyeIcon: { position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center" },
   row: { flexDirection: "row", gap: 8 },
-  halfInput: { flex: 1 },
+  halfColumn: { flex: 1 },
   signupButton: {
     backgroundColor: "#a33622",
     height: 54,
@@ -352,6 +504,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 12,
   },
+  signupButtonDisabled: {
+    opacity: 0.7,
+  },
   signupButtonText: { color: "#fff8f2", fontSize: 16, fontWeight: "700", letterSpacing: 0.2 },
-  errorText: { color: "#c92626", fontSize: 12, marginBottom: 8, marginTop: -2, marginLeft: 4 },
+  errorText: { color: "#c92626", fontSize: 12, marginBottom: 8, marginTop: -4, marginLeft: 4 },
 });

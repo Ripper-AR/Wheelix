@@ -1,20 +1,21 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Linking,
+  StatusBar as NativeStatusBar,
   Platform,
   Pressable,
-  SafeAreaView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import RefreshableScrollView from "../components/RefreshableScrollView";
 import { useCart } from "../context/CartContext";
 import { useFavorites } from "../context/FavoritesContext";
@@ -51,6 +52,7 @@ export default function ViewPage() {
       ]);
       setShop(details);
       setCategories(cats);
+      setSelected({});
       if (details) {
         const defaultBranch =
           details.branches.find((b) => b.id === params.branchId)?.id ??
@@ -154,14 +156,14 @@ export default function ViewPage() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar style="light" />
       <LinearGradient colors={["#13131B", "#191923", "#25252D"]} style={StyleSheet.absoluteFill} />
       <View style={styles.topGlow} />
 
       <View
         style={{
           flex: 1,
-          paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight || 20) + 4 : 0,
+          paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
         }}
       >
         <RefreshableScrollView
@@ -221,7 +223,9 @@ export default function ViewPage() {
                       <View style={styles.locationRow}>
                         <Ionicons name="location-outline" size={14} color="#8D94A5" />
                         <Text style={styles.shopLocation}>
-                          {activeBranch ? `${activeBranch.name} · ${activeBranch.address}` : "Cairo, Egypt"}
+                          {activeBranch
+                            ? `${activeBranch.name} · ${activeBranch.address}`
+                            : "Cairo, Egypt"}
                         </Text>
                       </View>
                     </View>
@@ -276,7 +280,9 @@ export default function ViewPage() {
                   {shop.hours.map((h) => (
                     <Text key={h.id} style={styles.hoursLine}>
                       {DAY_NAMES[h.day_of_week] ?? `Day ${h.day_of_week}`}:{" "}
-                      {h.is_closed ? "Closed" : `${h.open_time?.slice(0, 5)} - ${h.close_time?.slice(0, 5)}`}
+                      {h.is_closed
+                        ? "Closed"
+                        : `${h.open_time?.slice(0, 5)} - ${h.close_time?.slice(0, 5)}`}
                     </Text>
                   ))}
                   {shop.breaks.map((brk) => (
@@ -392,7 +398,12 @@ const styles = StyleSheet.create({
   },
   headerTextWrap: { flex: 1, marginHorizontal: 10 },
   headerTitle: { color: "#F6F8FD", fontSize: 22, fontWeight: "800" },
-  headerSubtitle: { marginTop: 1, color: "rgba(246,248,253,0.7)", fontSize: 12, fontWeight: "600" },
+  headerSubtitle: {
+    marginTop: 1,
+    color: "rgba(246,248,253,0.7)",
+    fontSize: 12,
+    fontWeight: "600",
+  },
   heroCard: {
     borderRadius: 20,
     overflow: "hidden",
@@ -427,7 +438,12 @@ const styles = StyleSheet.create({
   },
   branchChipActive: { backgroundColor: "#A33622", borderColor: "#A33622" },
   branchChipText: { color: "#D0D0D8", fontSize: 12, fontWeight: "700" },
-  metaRow: { marginTop: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  metaRow: {
+    marginTop: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   ratingChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -437,7 +453,12 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   ratingText: { marginLeft: 4, color: "#F5A623", fontSize: 12, fontWeight: "800" },
-  selectionChip: { borderRadius: 10, backgroundColor: "#292933", paddingHorizontal: 8, paddingVertical: 5 },
+  selectionChip: {
+    borderRadius: 10,
+    backgroundColor: "#292933",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
   selectionText: { color: "#D0D0D8", fontSize: 12, fontWeight: "700" },
   hoursCard: {
     marginTop: 12,
@@ -483,7 +504,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   serviceContent: { flex: 1, minWidth: 0, marginHorizontal: 10 },
-  serviceTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", columnGap: 10 },
+  serviceTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    columnGap: 10,
+  },
   serviceTitle: { flex: 1, color: "#F7F8FC", fontSize: 14, fontWeight: "800" },
   servicePrice: { color: "#A33622", fontSize: 12, fontWeight: "800" },
   serviceDesc: { marginTop: 4, color: "#AAAAB4", fontSize: 12, lineHeight: 16 },
@@ -547,5 +573,10 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: "#F7F8FC", fontSize: 17, fontWeight: "800" },
   emptySub: { color: "#AAAAB4", fontSize: 13, textAlign: "center" },
-  retryBtn: { backgroundColor: "#A33622", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
+  retryBtn: {
+    backgroundColor: "#A33622",
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
 });

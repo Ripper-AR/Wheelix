@@ -1,22 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  StatusBar as NativeStatusBar,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar as NativeStatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ApprovedShop,
   CategoryRecord,
@@ -136,7 +136,9 @@ export default function ServicesPage() {
               <Ionicons name="arrow-back" size={20} color={colors.text} />
             </Pressable>
             <View style={{ flex: 1, marginHorizontal: 10 }}>
-              <Text style={[styles.title, { color: colors.text }]}>Services</Text>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {params.categoryName ? params.categoryName : "Services"}
+              </Text>
               <Text style={[styles.subtitle, { color: colors.muted }]}>
                 Browse visible car-care categories & approved shops
               </Text>
@@ -145,11 +147,20 @@ export default function ServicesPage() {
               style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={() => setIsDarkMode((v) => !v)}
             >
-              <Ionicons name={isDarkMode ? "moon" : "sunny-outline"} size={18} color={colors.accent} />
+              <Ionicons
+                name={isDarkMode ? "moon" : "sunny-outline"}
+                size={18}
+                color={colors.accent}
+              />
             </Pressable>
           </View>
 
-          <View style={[styles.searchWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View
+            style={[
+              styles.searchWrap,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
             <Ionicons name="search-outline" size={18} color={colors.muted} />
             <TextInput
               placeholder="Search shop, service item, or area..."
@@ -165,15 +176,27 @@ export default function ServicesPage() {
             )}
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             <TouchableOpacity
               style={[
                 styles.chip,
-                { backgroundColor: selectedCategoryId === "ALL" ? colors.accent : colors.surface, borderColor: colors.border },
+                {
+                  backgroundColor: selectedCategoryId === "ALL" ? colors.accent : colors.surface,
+                  borderColor: colors.border,
+                },
               ]}
               onPress={() => setSelectedCategoryId("ALL")}
             >
-              <Text style={[styles.chipText, { color: selectedCategoryId === "ALL" ? "#fff" : colors.text }]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: selectedCategoryId === "ALL" ? "#fff" : colors.text },
+                ]}
+              >
                 All Services
               </Text>
             </TouchableOpacity>
@@ -184,7 +207,10 @@ export default function ServicesPage() {
                   key={c.id}
                   style={[
                     styles.chip,
-                    { backgroundColor: active ? colors.accent : colors.surface, borderColor: colors.border },
+                    {
+                      backgroundColor: active ? colors.accent : colors.surface,
+                      borderColor: colors.border,
+                    },
                   ]}
                   onPress={() => setSelectedCategoryId(c.id)}
                 >
@@ -196,7 +222,11 @@ export default function ServicesPage() {
             })}
           </ScrollView>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             {CITY_FILTERS.map((city) => {
               const active = cityFilter === city;
               return (
@@ -204,11 +234,20 @@ export default function ServicesPage() {
                   key={city}
                   style={[
                     styles.chipSmall,
-                    { backgroundColor: active ? "#302124" : colors.surface, borderColor: active ? colors.accent : colors.border },
+                    {
+                      backgroundColor: active ? "#302124" : colors.surface,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
                   ]}
                   onPress={() => setCityFilter(city)}
                 >
-                  <Text style={{ color: active ? "#fff" : colors.muted, fontSize: 12, fontWeight: "700" }}>
+                  <Text
+                    style={{
+                      color: active ? "#fff" : colors.muted,
+                      fontSize: 12,
+                      fontWeight: "700",
+                    }}
+                  >
                     {city}
                   </Text>
                 </TouchableOpacity>
@@ -216,7 +255,10 @@ export default function ServicesPage() {
             })}
 
             <TouchableOpacity
-              style={[styles.chipSmall, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[
+                styles.chipSmall,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
               onPress={() =>
                 setSortBy((prev) =>
                   prev === "default" ? "ratingDesc" : prev === "ratingDesc" ? "ratingAsc" : "default"
@@ -224,7 +266,12 @@ export default function ServicesPage() {
               }
             >
               <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}>
-                Sort: {sortBy === "default" ? "Default" : sortBy === "ratingDesc" ? "Rating ↓" : "Rating ↑"}
+                Sort:{" "}
+                {sortBy === "default"
+                  ? "Default"
+                  : sortBy === "ratingDesc"
+                    ? "Rating ↓"
+                    : "Rating ↑"}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -234,17 +281,31 @@ export default function ServicesPage() {
               <ActivityIndicator color={colors.accent} />
             </View>
           ) : error ? (
-            <View style={[styles.emptyBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>Failed to load services</Text>
+            <View
+              style={[
+                styles.emptyBox,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                Failed to load services
+              </Text>
               <Text style={{ color: colors.muted, textAlign: "center" }}>{error}</Text>
               <TouchableOpacity style={styles.retryBtn} onPress={() => void loadData()}>
                 <Text style={{ color: "#fff", fontWeight: "700" }}>Retry</Text>
               </TouchableOpacity>
             </View>
           ) : filteredShops.length === 0 ? (
-            <View style={[styles.emptyBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.emptyBox,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
               <Ionicons name="car-outline" size={34} color={colors.accent} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No matching approved shops</Text>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                No matching approved shops
+              </Text>
               <Text style={{ color: colors.muted, textAlign: "center" }}>
                 Try clearing your filters or selecting another service category.
               </Text>
@@ -269,7 +330,10 @@ export default function ServicesPage() {
               return (
                 <TouchableOpacity
                   key={shop.id}
-                  style={[styles.shopCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  style={[
+                    styles.shopCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
                   onPress={() =>
                     router.push({
                       pathname: "/view",
@@ -292,7 +356,9 @@ export default function ServicesPage() {
                       </Text>
                       <View style={styles.ratingBadge}>
                         <Ionicons name="star" size={12} color="#F5A623" />
-                        <Text style={styles.ratingText}>{(shop.rating_avg || 5.0).toFixed(1)}</Text>
+                        <Text style={styles.ratingText}>
+                          {(shop.rating_avg || 5.0).toFixed(1)}
+                        </Text>
                       </View>
                     </View>
                     <Text style={[styles.shopAddress, { color: colors.muted }]} numberOfLines={1}>

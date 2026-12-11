@@ -1,17 +1,15 @@
-﻿
-
-
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import React, { useMemo, useState } from "react";
 import {
   Dimensions,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  StatusBar as NativeStatusBar,
   Platform,
   RefreshControl,
-  SafeAreaView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -19,7 +17,9 @@ import {
   View,
 } from "react-native";
 import { Calendar } from "react-native-calendars";
+import { SafeAreaView } from "react-native-safe-area-context";
 import RefreshableScrollView from "../components/RefreshableScrollView";
+import { useCart } from "../context/CartContext";
 
 const { width } = Dimensions.get("window");
 
@@ -35,7 +35,7 @@ const timeSlots = [
 
 const BOOKED_SLOTS_PER_DAY = 2;
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 3 | 4;
 type PaymentMethod = "cash" | "card";
 type SavedCard = {
   id: string;
@@ -82,12 +82,16 @@ function createRandomBookedSlots(dateString: string, todayString: string): strin
 
 export default function CartPage() {
   const router = useRouter();
+  const { cart: cartSelection, clearCart: clearCartSelection } = useCart();
   const today = new Date().toISOString().split("T")[0];
 
   const [step, setStep] = useState<Step>(1);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(today);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [referenceNumber] = useState<number>(() =>
+    Math.floor(100000000 + Math.random() * 900000000)
+  );
   const [bookedSlotsByDate, setBookedSlotsByDate] = useState<Record<string, string[]>>(() => ({
     [today]: createRandomBookedSlots(today, today),
   }));
@@ -103,7 +107,6 @@ export default function CartPage() {
     setTimeout(() => setRefreshing(false), 650);
   };
 
-  // Payment selection state (used in Step 3)
   const [savedCards, setSavedCards] = useState<SavedCard[]>([
     { id: "default-card", holderName: "Primary Card", last4: "4832", expiry: "12/29" },
   ]);
@@ -116,19 +119,23 @@ export default function CartPage() {
   const [cardCvvInput, setCardCvvInput] = useState("");
   const [cardFormError, setCardFormError] = useState<string | null>(null);
 
-  /* ===== Disable past dates ===== */
+  const subtotal = useMemo(() => {
+    if (cartSelection && cartSelection.items.length > 0) {
+      return cartSelection.items.reduce((sum, item) => sum + item.price, 0);
+    }
+    return 50;
+  }, [cartSelection]);
+
+  const currency = cartSelection ? "EGP" : "AED";
+
   const minDate = today;
 
-  /* ===== Disable time logic (same-day past times) ===== */
   const isTimeDisabled = (slot: string) => {
     if (!selectedDate) return true;
-
     const now = new Date();
     const slotDate = getSlotDateTime(selectedDate, slot);
-
     const sameDay = selectedDate === today;
-    // buffer = 0 minutes currently (you can change). Using 0 as in your file.
-    return sameDay && slotDate.getTime() < now.getTime() + 0 * 60 * 1000; // control time 
+    return sameDay && slotDate.getTime() < now.getTime();
   };
 
   const isTimeBooked = (slot: string) => {
@@ -160,7 +167,12 @@ export default function CartPage() {
     const cvvDigits = cardCvvInput.replace(/\D/g, "");
     const validExpiry = /^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiryInput);
 
-    if (!holder || numberDigits.length < 12 || !validExpiry || (cvvDigits.length !== 3 && cvvDigits.length !== 4)) {
+    if (
+      !holder ||
+      numberDigits.length < 12 ||
+      !validExpiry ||
+      (cvvDigits.length !== 3 && cvvDigits.length !== 4)
+    ) {
       setCardFormError("Enter valid card details before saving.");
       return;
     }
@@ -181,25 +193,31 @@ export default function CartPage() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={{
-        flex: 1,
-        paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight || 20) + 4 : 0,
-        paddingHorizontal: 20,
-      }}>
-        {/* HEADER */}
+      <StatusBar style="dark" />
+      <View
+        style={{
+          flex: 1,
+          paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
+          paddingHorizontal: 20,
+        }}
+      >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} />
+          <TouchableOpacity
+            onPress={() => {
+              if (step === 3) setStep(1);
+              else router.back();
+            }}
+          >
+            <Ionicons name="arrow-back" size={24} color="#111" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Choose Date & Time</Text>
+          <Text style={styles.headerTitle}>
+            {step === 1 ? "Choose Date & Time" : step === 3 ? "Order Summary" : "Confirmed"}
+          </Text>
           <View style={{ width: 25 }} />
         </View>
 
-        {/* STEP 1 â€“ CALENDAR + TIME */}
         {step === 1 && (
           <>
-            {/* CALENDAR */}
             <Calendar
               minDate={minDate}
               onDayPress={(day) => {
@@ -216,11 +234,11 @@ export default function CartPage() {
               markedDates={
                 selectedDate
                   ? {
-                    [selectedDate]: {
-                      selected: true,
-                      selectedColor: "#8B0000",
-                    },
-                  }
+                      [selectedDate]: {
+                        selected: true,
+                        selectedColor: "#8B0000",
+                      },
+                    }
                   : {}
               }
               theme={{
@@ -235,11 +253,8 @@ export default function CartPage() {
               style={styles.calendar}
             />
 
-            {/* TIME GRID */}
             <Text style={styles.section}>Time</Text>
-            <Text style={styles.timeLegend}>
-              Red tint = booked, Gray = unavailable
-            </Text>
+            <Text style={styles.timeLegend}>Red tint = booked, Gray = unavailable</Text>
 
             <FlatList
               data={timeSlots}
@@ -290,150 +305,174 @@ export default function CartPage() {
           </>
         )}
 
-        {/* BOOK BUTTON */}
         {step === 1 && selectedDate && selectedTime && (
           <View style={styles.bottomBtn}>
-            <TouchableOpacity
-              style={styles.bookBtn}
-              onPress={() => setStep(3)}
-            >
-              <Text style={styles.bookText}>
-                Book for {selectedTime}
-              </Text>
+            <TouchableOpacity style={styles.bookBtn} onPress={() => setStep(3)}>
+              <Text style={styles.bookText}>Book for {selectedTime}</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* STEP 3 â€“ ORDER (REPLACED UI TO MATCH YOUR UPLOAD) */}
         {step === 3 && (
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.orderHeaderTitle}>Order</Text>
-            
-          <RefreshableScrollView
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.orderContainer}>
-            
 
-            <Text style={styles.reference}>Reference number: <Text style={styles.referenceNumber}>{Math.floor(100000000 + Math.random() * 900000000)}</Text></Text>
+            <RefreshableScrollView
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.orderContainer}
+            >
+              <Text style={styles.reference}>
+                Reference number: <Text style={styles.referenceNumber}>{referenceNumber}</Text>
+              </Text>
 
-            <View style={{ height: 14 }} />
+              <View style={{ height: 14 }} />
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Your Name:</Text>
-              <Text style={styles.infoValue}>Mohamed Ahmed</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Phone:</Text>
-              <Text style={styles.infoValue}>01123456789</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Car Type:</Text>
-              <Text style={styles.infoValue}>Nissan Sunny</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Car Color:</Text>
-              <Text style={styles.infoValue}>Black</Text>
-            </View>
+              {cartSelection ? (
+                <>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Station:</Text>
+                    <Text style={styles.infoValue}>{cartSelection.shopName}</Text>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Branch:</Text>
+                    <Text style={styles.infoValue}>{cartSelection.branchName}</Text>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Date & Time:</Text>
+                    <Text style={styles.infoValue}>
+                      {selectedDate} · {selectedTime}
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Your Name:</Text>
+                    <Text style={styles.infoValue}>Mohamed Ahmed</Text>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Date & Time:</Text>
+                    <Text style={styles.infoValue}>
+                      {selectedDate} · {selectedTime}
+                    </Text>
+                  </View>
+                </>
+              )}
 
-            <View style={styles.hr} />
+              <View style={styles.hr} />
 
-            <Text style={[styles.section, { marginTop: 8 }]}>Payment summary</Text>
+              <Text style={[styles.section, { marginTop: 8 }]}>Payment summary</Text>
 
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>AED 50.00</Text>
-            </View>
+              {cartSelection &&
+                cartSelection.items.map((item) => (
+                  <View key={item.id} style={styles.summaryRow}>
+                    <Text style={styles.summaryLabel}>{item.title}</Text>
+                    <Text style={styles.summaryValue}>
+                      {currency} {item.price.toFixed(2)}
+                    </Text>
+                  </View>
+                ))}
 
-            <View style={styles.summaryRow}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <Text style={styles.summaryLabel}>Free delivery</Text>
-                <View style={styles.proBadge}><Text style={styles.proBadgeText}>PRO</Text></View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Subtotal</Text>
+                <Text style={styles.summaryValue}>
+                  {currency} {subtotal.toFixed(2)}
+                </Text>
               </View>
-              <View style={{ alignItems: "flex-end" }}>
-                <Text style={styles.summaryStruck}>AED 6.00</Text>
+
+              <View style={styles.summaryRow}>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <Text style={styles.summaryLabel}>Service fee waived</Text>
+                  <View style={styles.proBadge}>
+                    <Text style={styles.proBadgeText}>PRO</Text>
+                  </View>
+                </View>
+                <Text style={styles.summaryStruck}>{currency} 6.00</Text>
               </View>
-            </View>
 
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>AED 1.50</Text>
-            </View>
-
-            <View style={[styles.summaryRow, { marginTop: 6 }]}>
-              <Text style={[styles.summaryLabel, { fontWeight: "800" }]}>Total amount</Text>
-              <Text style={[styles.summaryValue, { fontWeight: "800" }]}>AED 1.50</Text>
-            </View>
-
-            <View style={{ height: 18 }} />
-
-            {/* Payment methods */}
-            <Text style={[styles.section, { marginTop: 4 }]}>Payment</Text>
-
-            <TouchableOpacity style={styles.payRow} onPress={() => setPaymentMethod("cash")}>
-              <View style={styles.payLeft}>
-                <Ionicons name="cash-outline" size={20} color="#8B0000" />
-                <Text style={styles.payLabel}>Cash</Text>
+              <View style={[styles.summaryRow, { marginTop: 6 }]}>
+                <Text style={[styles.summaryLabel, { fontWeight: "800" }]}>Total amount</Text>
+                <Text style={[styles.summaryValue, { fontWeight: "800" }]}>
+                  {currency} {subtotal.toFixed(2)}
+                </Text>
               </View>
-              <View style={[styles.radioOuter, paymentMethod === "cash" && styles.radioOuterActive]}>
-                {paymentMethod === "cash" ? <View style={styles.radioInner} /> : null}
-              </View>
-            </TouchableOpacity>
 
-            {savedCards.map((card) => {
-              const isSelected = paymentMethod === "card" && selectedCardId === card.id;
-              return (
-                <TouchableOpacity
-                  key={card.id}
-                  style={[styles.payRow, isSelected && styles.cardSelected]}
-                  onPress={() => {
-                    setPaymentMethod("card");
-                    setSelectedCardId(card.id);
-                  }}
-                >
-                  <View style={styles.payLeft}>
-                    <Ionicons name="card-outline" size={20} color="#8B0000" />
-                    <View>
-                      <Text style={styles.payLabel}>{`**** ${card.last4}`}</Text>
-                      <Text style={styles.payMeta}>{`${card.holderName}  Exp ${card.expiry}`}</Text>
+              <View style={{ height: 18 }} />
+
+              <Text style={[styles.section, { marginTop: 4 }]}>Payment</Text>
+
+              <TouchableOpacity style={styles.payRow} onPress={() => setPaymentMethod("cash")}>
+                <View style={styles.payLeft}>
+                  <Ionicons name="cash-outline" size={20} color="#8B0000" />
+                  <Text style={styles.payLabel}>Cash</Text>
+                </View>
+                <View style={[styles.radioOuter, paymentMethod === "cash" && styles.radioOuterActive]}>
+                  {paymentMethod === "cash" ? <View style={styles.radioInner} /> : null}
+                </View>
+              </TouchableOpacity>
+
+              {savedCards.map((card) => {
+                const isSelected = paymentMethod === "card" && selectedCardId === card.id;
+                return (
+                  <TouchableOpacity
+                    key={card.id}
+                    style={[styles.payRow, isSelected && styles.cardSelected]}
+                    onPress={() => {
+                      setPaymentMethod("card");
+                      setSelectedCardId(card.id);
+                    }}
+                  >
+                    <View style={styles.payLeft}>
+                      <Ionicons name="card-outline" size={20} color="#8B0000" />
+                      <View>
+                        <Text style={styles.payLabel}>{`**** ${card.last4}`}</Text>
+                        <Text style={styles.payMeta}>{`${card.holderName}  Exp ${card.expiry}`}</Text>
+                      </View>
                     </View>
-                  </View>
-                  <View style={[styles.radioOuter, isSelected && styles.radioOuterActive]}>
-                    {isSelected ? <View style={styles.radioInner} /> : null}
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+                    <View style={[styles.radioOuter, isSelected && styles.radioOuterActive]}>
+                      {isSelected ? <View style={styles.radioInner} /> : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
 
-            <TouchableOpacity style={styles.payRow} onPress={openAddCardModal}>
-              <View style={styles.payLeft}>
-                <Ionicons name="add-circle-outline" size={20} color="#8B0000" />
-                <Text style={styles.payLabel}>Add new card</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#8B0000" />
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.payRow} onPress={openAddCardModal}>
+                <View style={styles.payLeft}>
+                  <Ionicons name="add-circle-outline" size={20} color="#8B0000" />
+                  <Text style={styles.payLabel}>Add new card</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#8B0000" />
+              </TouchableOpacity>
 
-            <View style={{ height: 20 }} />
+              <View style={{ height: 20 }} />
 
-            <TouchableOpacity style={styles.payBtn} onPress={() => setStep(4)}>
-              <Text style={styles.payBtnText}>Pay AED 1.50</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.payBtn}
+                onPress={() => {
+                  clearCartSelection();
+                  setStep(4);
+                }}
+              >
+                <Text style={styles.payBtnText}>
+                  Pay {currency} {subtotal.toFixed(2)}
+                </Text>
+              </TouchableOpacity>
 
-            <View style={{ height: 140 }} />
-          </RefreshableScrollView>
+              <View style={{ height: 140 }} />
+            </RefreshableScrollView>
           </View>
         )}
 
-        {/* STEP 4 â€“ SUCCESS */}
         {step === 4 && (
           <View style={styles.success}>
             <Ionicons name="checkmark-circle" size={80} color="#2F855A" />
-            <Text style={styles.successTitle}>Payment Successful!</Text>
+            <Text style={styles.successTitle}>Booking Confirmed!</Text>
 
             <TouchableOpacity
               style={styles.homeBtn}
               onPress={() => {
-                router.push("./home")
+                router.replace("/home");
               }}
             >
               <Text style={styles.homeText}>Back to Home</Text>
@@ -447,7 +486,10 @@ export default function CartPage() {
           visible={showAddCardModal}
           onRequestClose={closeAddCardModal}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            style={styles.modalBackdrop}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Add New Card</Text>
               <Text style={styles.modalSubtitle}>Enter your card details to save it.</Text>
@@ -511,18 +553,15 @@ export default function CartPage() {
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     </SafeAreaView>
   );
 }
 
-/* ================= STYLES ================= */
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#fff" },
-
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -534,7 +573,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 20,
   },
-
   calendar: {
     paddingVertical: 5,
     marginHorizontal: 10,
@@ -542,7 +580,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     elevation: 3,
   },
-
   section: {
     fontWeight: "700",
     margin: 15,
@@ -556,7 +593,6 @@ const styles = StyleSheet.create({
     color: "#6C707A",
     fontWeight: "600",
   },
-
   timeBox: {
     width: (width - 65) / 3,
     borderWidth: 1,
@@ -585,7 +621,6 @@ const styles = StyleSheet.create({
   timeBookedText: {
     color: "#A5333C",
   },
-
   bottomBtn: {
     position: "absolute",
     bottom: 50,
@@ -602,12 +637,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "800",
   },
-
-  content: {
-    padding: 24,
-  },
-
-  /* ---- ORDER (STEP 3) styles ---- */
   orderContainer: {
     paddingHorizontal: 6,
     paddingTop: 6,
@@ -625,7 +654,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   referenceNumber: { fontWeight: "700" },
-
   infoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -639,7 +667,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111",
   },
-
   hr: {
     height: 1,
     backgroundColor: "#111",
@@ -647,7 +674,6 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     marginHorizontal: 6,
   },
-
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -676,8 +702,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
   },
-
-  /* payment rows */
   payRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -730,7 +754,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 6,
   },
-
   payBtn: {
     backgroundColor: "#8B0000",
     paddingVertical: 14,
@@ -743,7 +766,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "800",
   },
-
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(17, 17, 17, 0.45)",
@@ -826,8 +848,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "800",
   },
-
-  /* STEP 4 SUCCESS */
   success: {
     flex: 1,
     justifyContent: "center",
@@ -838,7 +858,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 12,
   },
-
   homeBtn: {
     backgroundColor: "#8B0000",
     marginTop: 24,
@@ -851,4 +870,3 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
-

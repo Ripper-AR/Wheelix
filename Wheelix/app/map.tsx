@@ -1,8 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Image, Pressable, SafeAreaView, StatusBar, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  StatusBar as NativeStatusBar,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import MapView, { Marker, Region } from "react-native-maps";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type ServiceTag = {
   id: string;
@@ -107,9 +117,12 @@ export default function MapScreen() {
     setSelectedServiceId(null);
   };
 
+  const topOffset =
+    Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 12 : 12;
+
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar style="dark" />
 
       <MapView style={styles.map} initialRegion={INITIAL_REGION}>
         {pins.map((pin) => (
@@ -127,7 +140,7 @@ export default function MapScreen() {
         ))}
       </MapView>
 
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { top: topOffset }]}>
         <Link href="/home" asChild>
           <Pressable style={styles.iconButton}>
             <Ionicons name="arrow-back" size={20} color="#1D1F28" />
@@ -190,15 +203,23 @@ export default function MapScreen() {
                     ]}
                     onPress={() => setSelectedServiceId(service.id)}
                   >
-                    <Ionicons name={service.icon} size={15} color={isSelected ? "#FFFFFF" : "#5C63A9"} />
-                    <Text style={[styles.serviceText, isSelected && styles.serviceTextSelected]}>{service.title}</Text>
+                    <Ionicons
+                      name={service.icon}
+                      size={15}
+                      color={isSelected ? "#FFFFFF" : "#5C63A9"}
+                    />
+                    <Text
+                      style={[styles.serviceText, isSelected && styles.serviceTextSelected]}
+                    >
+                      {service.title}
+                    </Text>
                   </Pressable>
                 );
               })}
             </View>
 
             {selectedServiceId ? (
-              <Link href="/order" asChild>
+              <Link href="/cart" asChild>
                 <Pressable style={styles.bookNowButton}>
                   <Text style={styles.bookNowText}>Book Now</Text>
                 </Pressable>

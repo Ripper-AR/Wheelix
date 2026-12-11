@@ -1,22 +1,22 @@
 ﻿import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useMemo, useState } from "react";
 import {
-    Image,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    StatusBar as NativeStatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  StatusBar as NativeStatusBar,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { SafeAreaView } from "react-native-safe-area-context";
 import RefreshableScrollView from "../components/RefreshableScrollView";
 
 type TabKey = "order" | "history";
+
 type CartItem = {
   id: string;
   title: string;
@@ -59,25 +59,41 @@ export default function OrdersScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("order");
   const [isDarkMode, setIsDarkMode] = useState(true);
+
   const colors = isDarkMode
     ? {
         background: ["#13131B", "#191923", "#25252D"] as [string, string, string],
-        surface: "#20202B", border: "#393944", text: "#F7F8FC", muted: "#AAAAB4",
-        accent: "#A33622", serviceText: "#D0D0D8", navInactive: "#B8B8C0",
+        surface: "#20202B",
+        border: "#393944",
+        text: "#F7F8FC",
+        muted: "#AAAAB4",
+        accent: "#A33622",
+        serviceText: "#D0D0D8",
+        navInactive: "#B8B8C0",
       }
     : {
         background: ["#FFFFFF", "#FAF6F3", "#F3F4F8"] as [string, string, string],
-        surface: "#FFFFFF", border: "#F0E8E3", text: "#13131B", muted: "#786A63",
-        accent: "#A33622", serviceText: "#55515A", navInactive: "#77717A",
+        surface: "#FFFFFF",
+        border: "#F0E8E3",
+        text: "#13131B",
+        muted: "#786A63",
+        accent: "#A33622",
+        serviceText: "#55515A",
+        navInactive: "#77717A",
       };
 
   const totalPrice = useMemo(() => {
-    const total = CART_ITEMS.reduce((sum, item) => sum + parseInt(item.price, 10), 0);
+    const total = CART_ITEMS.reduce((sum, item) => {
+      const numeric = Number(item.price.replace(/[^\d.]/g, ""));
+      return sum + (Number.isFinite(numeric) ? numeric : 0);
+    }, 0);
     return `${total} EGP`;
   }, []);
 
   return (
-    <SafeAreaView style={StyleSheet.flatten([styles.safe, { backgroundColor: colors.background[0] }])}>
+    <SafeAreaView
+      style={StyleSheet.flatten([styles.safe, { backgroundColor: colors.background[0] }])}
+    >
       <StatusBar style={isDarkMode ? "light" : "dark"} />
       <LinearGradient colors={colors.background} style={StyleSheet.absoluteFill} />
       <View
@@ -86,52 +102,104 @@ export default function OrdersScreen() {
           paddingTop: Platform.OS === "android" ? (NativeStatusBar.currentHeight || 20) + 4 : 0,
         }}
       >
-        <RefreshableScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <RefreshableScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.content}
+        >
           <View style={styles.headerRow}>
-            <Pressable style={[styles.headerIconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => router.back()}>
+            <Pressable
+              style={[
+                styles.headerIconBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              onPress={() => router.back()}
+            >
               <Ionicons name="arrow-back" size={20} color={colors.text} />
             </Pressable>
 
             <View style={styles.headerTextWrap}>
               <Text style={[styles.headerTitle, { color: colors.text }]}>My Orders</Text>
-              <Text style={[styles.headerSubtitle, { color: colors.muted }]}>Track your active and previous bookings</Text>
+              <Text style={[styles.headerSubtitle, { color: colors.muted }]}>
+                Track your active and previous bookings
+              </Text>
             </View>
 
             <TouchableOpacity
-              style={[styles.modeToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[
+                styles.modeToggle,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
               onPress={() => setIsDarkMode((current) => !current)}
               accessibilityRole="switch"
               accessibilityLabel={`Switch to ${isDarkMode ? "light" : "dark"} mode`}
               accessibilityState={{ checked: isDarkMode }}
             >
-              <Ionicons name={isDarkMode ? "moon" : "sunny-outline"} size={18} color={colors.accent} />
-              <View style={[styles.modeToggleTrack, { backgroundColor: isDarkMode ? colors.accent : "#D9D4D0" }]}>
-                <View style={[styles.modeToggleThumb, { alignSelf: isDarkMode ? "flex-end" : "flex-start" }]} />
+              <Ionicons
+                name={isDarkMode ? "moon" : "sunny-outline"}
+                size={18}
+                color={colors.accent}
+              />
+              <View
+                style={[
+                  styles.modeToggleTrack,
+                  { backgroundColor: isDarkMode ? colors.accent : "#D9D4D0" },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.modeToggleThumb,
+                    { alignSelf: isDarkMode ? "flex-end" : "flex-start" },
+                  ]}
+                />
               </View>
             </TouchableOpacity>
           </View>
 
-          <View style={[styles.tabsWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View
+            style={[
+              styles.tabsWrap,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
             <TouchableOpacity
               style={[styles.tabPill, tab === "order" && { backgroundColor: colors.accent }]}
               onPress={() => setTab("order")}
             >
-              <Text style={[styles.tabText, { color: tab === "order" ? "#FFFFFF" : colors.muted }]}>Order</Text>
+              <Text
+                style={[styles.tabText, { color: tab === "order" ? "#FFFFFF" : colors.muted }]}
+              >
+                Order
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.tabPill, tab === "history" && { backgroundColor: colors.accent }]}
               onPress={() => setTab("history")}
             >
-              <Text style={[styles.tabText, { color: tab === "history" ? "#FFFFFF" : colors.muted }]}>History</Text>
+              <Text
+                style={[styles.tabText, { color: tab === "history" ? "#FFFFFF" : colors.muted }]}
+              >
+                History
+              </Text>
             </TouchableOpacity>
           </View>
 
           {tab === "order" ? (
             <View>
               {CART_ITEMS.map((item) => (
-                <View key={item.id} style={[styles.orderCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <View style={[styles.orderIconWrap, { backgroundColor: isDarkMode ? "#3A252B" : "#FFF1F2" }]}>
+                <View
+                  key={item.id}
+                  style={[
+                    styles.orderCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.orderIconWrap,
+                      { backgroundColor: isDarkMode ? "#3A252B" : "#FFF1F2" },
+                    ]}
+                  >
                     <Ionicons name={item.icon} size={24} color={colors.accent} />
                   </View>
 
@@ -145,12 +213,20 @@ export default function OrdersScreen() {
                 </View>
               ))}
 
-              <View style={[styles.totalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View
+                style={[
+                  styles.totalCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
                 <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
                 <Text style={[styles.totalValue, { color: colors.accent }]}>{totalPrice}</Text>
               </View>
 
-              <TouchableOpacity style={[styles.bookBtn, { backgroundColor: colors.accent }]} onPress={() => router.push("/order")}>
+              <TouchableOpacity
+                style={[styles.bookBtn, { backgroundColor: colors.accent }]}
+                onPress={() => router.push("/order")}
+              >
                 <Text style={styles.bookBtnText}>Book Service</Text>
               </TouchableOpacity>
             </View>
@@ -158,25 +234,47 @@ export default function OrdersScreen() {
             <View>
               <View style={styles.historyHeader}>
                 <Ionicons name="time-outline" size={16} color={colors.accent} />
-                <Text style={[styles.historyHeaderText, { color: colors.accent }]}>In Progress</Text>
+                <Text style={[styles.historyHeaderText, { color: colors.accent }]}>
+                  In Progress
+                </Text>
               </View>
 
-              <View style={[styles.progressCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View
+                style={[
+                  styles.progressCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
                 <View style={{ flex: 1 }}>
                   <View style={styles.progressTopRow}>
-                    <Text style={[styles.progressShop, { color: colors.text }]}>{IN_PROGRESS.shopName}</Text>
+                    <Text style={[styles.progressShop, { color: colors.text }]}>
+                      {IN_PROGRESS.shopName}
+                    </Text>
                     <Text style={styles.progressBadge}>{IN_PROGRESS.status}</Text>
                   </View>
 
-                  <Text style={[styles.progressDate, { color: colors.muted }]}>{IN_PROGRESS.date}</Text>
+                  <Text style={[styles.progressDate, { color: colors.muted }]}>
+                    {IN_PROGRESS.date}
+                  </Text>
                   {IN_PROGRESS.services.map((service) => (
-                    <Text key={service} style={[styles.progressService, { color: colors.serviceText }]}>
+                    <Text
+                      key={service}
+                      style={[styles.progressService, { color: colors.serviceText }]}
+                    >
                       - {service}
                     </Text>
                   ))}
                 </View>
 
-                <View style={[styles.qrWrap, { backgroundColor: isDarkMode ? "#191923" : "#F6F7FC", borderColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.qrWrap,
+                    {
+                      backgroundColor: isDarkMode ? "#191923" : "#F6F7FC",
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
                   <Ionicons name="qr-code-outline" size={46} color={colors.accent} />
                 </View>
               </View>
@@ -184,16 +282,26 @@ export default function OrdersScreen() {
               <Text style={[styles.pastOrdersTitle, { color: colors.text }]}>Past Orders</Text>
 
               {PAST_ORDERS.map((item) => (
-                <View key={item.id} style={[styles.pastOrderCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View
+                  key={item.id}
+                  style={[
+                    styles.pastOrderCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
                   <View>
-                    <Text style={[styles.pastOrderName, { color: colors.text }]}>{item.title}</Text>
+                    <Text style={[styles.pastOrderName, { color: colors.text }]}>
+                      {item.title}
+                    </Text>
                     <Text style={[styles.pastOrderDate, { color: colors.muted }]}>{item.date}</Text>
-                    <Text style={[styles.pastOrderPrice, { color: colors.accent }]}>{item.price}</Text>
+                    <Text style={[styles.pastOrderPrice, { color: colors.accent }]}>
+                      {item.price}
+                    </Text>
                   </View>
 
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={styles.completedBadge}>Completed</Text>
-                    <TouchableOpacity>
+                    <TouchableOpacity onPress={() => router.push("/order")}>
                       <Text style={[styles.reorderText, { color: colors.accent }]}>Re-order</Text>
                     </TouchableOpacity>
                   </View>
@@ -204,7 +312,6 @@ export default function OrdersScreen() {
 
           <View style={{ height: 122 }} />
         </RefreshableScrollView>
-
       </View>
     </SafeAreaView>
   );
@@ -214,15 +321,6 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: "#101018",
-  },
-  topGlow: {
-    position: "absolute",
-    top: -110,
-    right: -80,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: "rgba(226, 55, 68, 0.18)",
   },
   content: {
     paddingHorizontal: 16,
@@ -246,10 +344,6 @@ const styles = StyleSheet.create({
   headerTextWrap: {
     flex: 1,
     marginHorizontal: 10,
-  },
-  headerSpacer: {
-    width: 40,
-    height: 40,
   },
   modeToggle: {
     minWidth: 76,
@@ -302,16 +396,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
   },
-  tabPillActive: {
-    backgroundColor: "#E23744",
-  },
   tabText: {
     color: "#707786",
     fontSize: 13,
     fontWeight: "700",
-  },
-  tabTextActive: {
-    color: "#FFFFFF",
   },
   orderCard: {
     borderRadius: 16,
@@ -398,7 +486,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   historyHeaderText: {
-    // color: "#272C3B",
     color: "#FB7F37",
     fontSize: 14,
     fontWeight: "800",
@@ -456,8 +543,7 @@ const styles = StyleSheet.create({
   },
   pastOrdersTitle: {
     marginBottom: 10,
-    // color: "#2A2E3D",
-    color:"#fff",
+    color: "#fff",
     fontSize: 15,
     fontWeight: "800",
   },
@@ -503,56 +589,5 @@ const styles = StyleSheet.create({
     color: "#E23744",
     fontSize: 12,
     fontWeight: "800",
-  },
-  bottomNavWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 18,
-  },
-  bottomNav: {
-    height: 72,
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E6E8F1",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    shadowColor: "#111326",
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-  navItem: {
-    width: 64,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navLabel: {
-    marginTop: 3,
-    color: "#70737D",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  navLabelActive: {
-    color: "#E23744",
-  },
-  centerWheelWrap: {
-    width: 76,
-    height: 76,
-    marginTop: -24,
-    borderRadius: 38,
-    backgroundColor: "#11121A",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: "#F4F5FA",
-  },
-  centerWheel: {
-    width: 85,
-    height: 85,
   },
 });
