@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/marketplace_models.dart';
 import '../state/app_state.dart';
@@ -20,6 +22,7 @@ class _OrderScreenState extends State<OrderScreen> {
   final _colorCtrl = TextEditingController();
   bool _submitting = false;
   BookingRecord? _created;
+  String? _qrToken;
 
   static const _slots = [
     '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
@@ -50,6 +53,15 @@ class _OrderScreenState extends State<OrderScreen> {
         vehicleModel: _vehicleCtrl.text.trim(),
         vehicleColor: _colorCtrl.text.trim(),
       );
+      try {
+        final raw = await Supabase.instance.client
+            .rpc('issue_booking_qr', params: {'p_booking_id': record.id});
+        if (raw is List && raw.isNotEmpty) {
+          _qrToken = (raw.first as Map)['token'] as String?;
+        }
+      } catch (_) {
+        // Booking remains valid even if the optional QR migration is not applied.
+      }
       if (!mounted) return;
       setState(() {
         _created = record;
@@ -328,6 +340,17 @@ class _OrderScreenState extends State<OrderScreen> {
                   color: WheelixColors.accent,
                 ),
               ),
+              if (_qrToken != null) ...[
+                const SizedBox(height: 16),
+                const Text('Show this QR at the shop',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                QrImageView(
+                  data: _qrToken!,
+                  size: 168,
+                  backgroundColor: Colors.white,
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 '${_created!.shopName} · ${_created!.scheduledDate} at ${_created!.scheduledTime}\nPay ${_created!.totalPrice.toStringAsFixed(0)} EGP cash at the shop.',

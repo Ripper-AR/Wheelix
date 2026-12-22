@@ -1,339 +1,243 @@
 import 'package:flutter/material.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/wheelix_theme.dart';
-import 'shop_employees_screen.dart';
+import 'qr_checkin_screen.dart';
 import 'shop_login_screen.dart';
+import 'shop_services_screen.dart';
 
 class ShopHomeScreen extends StatefulWidget {
   const ShopHomeScreen({super.key});
-
   @override
   State<ShopHomeScreen> createState() => _ShopHomeScreenState();
 }
 
 class _ShopHomeScreenState extends State<ShopHomeScreen> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
-  String _location = 'ALL';
-  static const _locations = ['ALL', 'Nasr City', 'Maadi', 'Heliopolis'];
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _shops = [], _branches = [], _bookings = [];
+  String? _branchId;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-  static const _queue = [
-    (
-      loc: 'Nasr City',
-      customer: 'Omar Selim',
-      vehicle: 'Toyota Corolla',
-      service: 'Premium Wash + Wax',
-      time: '09:40 AM',
-      price: 320,
-      status: 'In Service',
-    ),
-    (
-      loc: 'Nasr City',
-      customer: 'Mariam Adel',
-      vehicle: 'Hyundai Tucson',
-      service: 'Exterior Deep Clean',
-      time: '10:15 AM',
-      price: 250,
-      status: 'Checked In',
-    ),
-    (
-      loc: 'Maadi',
-      customer: 'Ahmed Nabil',
-      vehicle: 'Nissan Sunny',
-      service: 'Quick Wash',
-      time: '10:45 AM',
-      price: 150,
-      status: 'Waiting',
-    ),
-    (
-      loc: 'Heliopolis',
-      customer: 'Nour Khaled',
-      vehicle: 'Kia Sportage',
-      service: 'Interior Detailing',
-      time: '11:10 AM',
-      price: 420,
-      status: 'In Service',
-    ),
-  ];
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final c = Supabase.instance.client;
+      final u = c.auth.currentUser;
+      if (u == null) throw StateError('Please sign in again.');
+      _shops = List<Map<String, dynamic>>.from(
+        await c.from('shops').select('id').eq('owner_id', u.id),
+      );
+      final ids = _shops.map((x) => x['id']).toList();
+      _branches = ids.isEmpty
+          ? []
+          : List<Map<String, dynamic>>.from(
+              await c
+                  .from('shop_branches')
+                  .select('id,shop_id,name')
+                  .inFilter('shop_id', ids)
+                  .eq('is_active', true),
+            );
+      _bookings = ids.isEmpty
+          ? []
+          : List<Map<String, dynamic>>.from(
+              await c
+                  .from('bookings')
+                  .select(
+                    'id,branch_id,status,total_price,scheduled_start,profiles!bookings_customer_id_fkey(display_name,full_name),booking_items(service_title)',
+                  )
+                  .inFilter('shop_id', ids)
+                  .order('scheduled_start'),
+            );
+      _error = null;
+    } catch (e) {
+      _error = e.toString();
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final visibleQueue = _location == 'ALL'
-        ? _queue
-        : _queue.where((q) => q.loc == _location).toList();
-    final revenueToday =
-        visibleQueue.fold<int>(0, (sum, q) => sum + q.price);
-
+    final q = _branchId == null
+        ? _bookings
+        : _bookings.where((b) => b['branch_id'] == _branchId).toList();
+    final active = q
+        .where((b) => !['completed', 'cancelled'].contains(b['status']))
+        .toList();
+    final revenue = q
+        .where((b) => b['status'] == 'completed')
+        .fold<num>(0, (x, b) => x + (b['total_price'] as num? ?? 0));
     return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: WheelixColors.warmCream,
-      drawer: Drawer(
-        backgroundColor: Colors.white,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Image.asset('assets/logos/FullWheel.png', height: 48),
-                const SizedBox(height: 10),
-                const Text(
-                  'Shop Operations',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 24),
-                ListTile(
-                  leading: const Icon(Icons.home_outlined,
-                      color: WheelixColors.accent),
-                  title: const Text('Dashboard'),
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.people_outline,
-                      color: WheelixColors.accent),
-                  title: const Text('Employees'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                          builder: (_) => const ShopEmployeesScreen()),
-                    );
-                  },
-                ),
-                const Spacer(),
-                ListTile(
-                  leading: const Icon(Icons.logout_rounded,
-                      color: WheelixColors.ctaRed),
-                  title: const Text('Sign Out',
-                      style: TextStyle(color: WheelixColors.ctaRed)),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                          builder: (_) => const ShopLoginScreen()),
-                    );
-                  },
-                ),
-              ],
-            ),
+      appBar: AppBar(
+        title: const Text('Shop Dashboard'),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const QrCheckinScreen()),
+            ).then((_) => _load()),
+            icon: const Icon(Icons.qr_code_scanner),
+            tooltip: 'Scan customer QR',
           ),
-        ),
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ShopServicesScreen()),
+            ).then((_) => _load()),
+            icon: const Icon(Icons.design_services_outlined),
+            tooltip: 'Manage services',
+          ),
+          IconButton(
+            onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+              if (context.mounted)
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ShopLoginScreen()),
+                );
+            },
+            icon: const Icon(Icons.logout),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.menu_rounded),
-                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Could not load shop operations:\n$_error',
+                  textAlign: TextAlign.center,
                 ),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Shop Dashboard',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: WheelixColors.warmDarkText,
-                        ),
-                      ),
-                      Text(
-                        'Manage queue & branch demand',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: WheelixColors.lightMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _locations.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final loc = _locations[i];
-                  final selected = _location == loc;
-                  return ChoiceChip(
-                    label: Text(loc == 'ALL' ? 'All Branches' : loc),
-                    selected: selected,
-                    selectedColor: WheelixColors.accent,
-                    labelStyle: TextStyle(
-                      color:
-                          selected ? Colors.white : WheelixColors.warmDarkText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) => setState(() => _location = loc),
-                  );
-                },
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _kpi('Active Queue', '${visibleQueue.length}',
-                    Icons.directions_car_outlined),
-                const SizedBox(width: 12),
-                _kpi('Today Revenue', 'EGP $revenueToday',
-                    Icons.payments_outlined),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Service Demand',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: WheelixColors.lightBorder),
-              ),
-              child: Column(
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(18),
                 children: [
-                  _demandBar('Premium Wash', 0.85, const Color(0xFFA33622)),
-                  _demandBar('Quick Wash', 0.72, const Color(0xFFC45838)),
-                  _demandBar('Interior Detailing', 0.55, const Color(0xFFDB7A57)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Live Queue',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            ...visibleQueue.map(
-              (q) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: WheelixColors.lightBorder),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${q.customer} · ${q.vehicle}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${q.service} · ${q.loc} · ${q.time}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: WheelixColors.lightMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                  SizedBox(
+                    height: 38,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFBE9E4),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            q.status,
-                            style: const TextStyle(
-                              color: Color(0xFF8D2A1A),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                        ChoiceChip(
+                          label: const Text('All branches'),
+                          selected: _branchId == null,
+                          onSelected: (_) => setState(() => _branchId = null),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'EGP ${q.price}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: WheelixColors.accent,
+                        ..._branches.map(
+                          (b) => Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: ChoiceChip(
+                              label: Text(b['name'].toString()),
+                              selected: _branchId == b['id'],
+                              onSelected: (_) =>
+                                  setState(() => _branchId = b['id']),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _kpi(
+                        'Active queue',
+                        '${active.length}',
+                        Icons.directions_car_outlined,
+                      ),
+                      const SizedBox(width: 12),
+                      _kpi(
+                        'Today revenue',
+                        'EGP $revenue',
+                        Icons.payments_outlined,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Live queue',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
+                  const SizedBox(height: 8),
+                  if (q.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: Text('No bookings for this branch.'),
+                      ),
+                    ),
+                  ...q.map((b) {
+                    final profile = b['profiles'] is Map
+                        ? b['profiles'] as Map
+                        : {};
+                    final items = (b['booking_items'] as List?) ?? [];
+                    final name =
+                        profile['display_name'] ??
+                        profile['full_name'] ??
+                        'Customer';
+                    return Card(
+                      child: ListTile(
+                        title: Text(name.toString()),
+                        subtitle: Text(
+                          '${items.map((x) => (x as Map)['service_title']).join(', ')}\n${b['scheduled_start'] ?? ''}',
+                        ),
+                        isThreeLine: true,
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              (b['status'] ?? 'pending').toString(),
+                              style: const TextStyle(
+                                color: WheelixColors.accent,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text('EGP ${b['total_price'] ?? 0}'),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _kpi(String label, String value, IconData icon) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: WheelixColors.lightBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: WheelixColors.accent, size: 22),
-            const SizedBox(height: 8),
-            Text(value,
-                style:
-                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 12, color: WheelixColors.lightMuted)),
-          ],
-        ),
+  Widget _kpi(String label, String value, IconData icon) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: WheelixColors.lightBorder),
       ),
-    );
-  }
-
-  Widget _demandBar(String label, double ratio, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              backgroundColor: const Color(0xFFF3ECE7),
-              color: color,
+          Icon(icon, color: WheelixColors.accent),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              color: WheelixColors.lightMuted,
+              fontSize: 12,
             ),
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
