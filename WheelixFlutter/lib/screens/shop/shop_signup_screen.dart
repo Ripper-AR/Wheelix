@@ -107,7 +107,7 @@ class _ShopSignupScreenState extends State<ShopSignupScreen> {
       if (isSupabaseConfigured) {
         final client = Supabase.instance.client;
         if (client.auth.currentUser == null) {
-          await client.auth.signUp(
+          final result = await client.auth.signUp(
             email: _emailCtrl.text.trim(),
             password: _passwordCtrl.text,
             data: {
@@ -119,6 +119,22 @@ class _ShopSignupScreenState extends State<ShopSignupScreen> {
                       .trim(),
               'phone': _phoneCtrl.text.trim(),
             },
+          );
+          if (result.session == null) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Account created. Confirm your email, then sign in before submitting your shop application.',
+                ),
+              ),
+            );
+            return;
+          }
+        }
+        if (client.auth.currentSession == null) {
+          throw StateError(
+            'Please sign in with a confirmed account before submitting a shop application.',
           );
         }
         await client.rpc(
