@@ -24,8 +24,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_locationFilter == 'All Locations') return all;
     final needle = _locationFilter.toLowerCase();
     return all
-        .where((s) => s.branches
-            .any((b) => '${b.name} ${b.address}'.toLowerCase().contains(needle)))
+        .where(
+          (s) => s.branches.any(
+            (b) => '${b.name} ${b.address}'.toLowerCase().contains(needle),
+          ),
+        )
         .toList();
   }
 
@@ -69,8 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           if (loc == _locationFilter)
-                            const Icon(Icons.check,
-                                color: WheelixColors.accent, size: 18),
+                            const Icon(
+                              Icons.check,
+                              color: WheelixColors.accent,
+                              size: 18,
+                            ),
                         ],
                       ),
                     ),
@@ -130,7 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           GestureDetector(
-                            onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                            onTap: () =>
+                                _scaffoldKey.currentState?.openDrawer(),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(22),
                               child: state.avatarUrl != null
@@ -266,7 +273,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(cat.icon, style: const TextStyle(fontSize: 22)),
+                              Text(
+                                cat.icon,
+                                style: const TextStyle(fontSize: 22),
+                              ),
                               const SizedBox(height: 4),
                               Text(
                                 cat.name,
@@ -291,7 +301,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
                     child: Center(
-                      child: CircularProgressIndicator(color: WheelixColors.accent),
+                      child: CircularProgressIndicator(
+                        color: WheelixColors.accent,
+                      ),
                     ),
                   )
                 else if (filtered.isEmpty)
@@ -304,8 +316,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.storefront_outlined,
-                            size: 38, color: WheelixColors.accent),
+                        const Icon(
+                          Icons.storefront_outlined,
+                          size: 38,
+                          color: WheelixColors.accent,
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           'No approved shops in $_locationFilter',
@@ -396,7 +411,7 @@ class _ShopCard extends StatelessWidget {
     final branch = shop.branches.isNotEmpty ? shop.branches.first : null;
     final branchId = branch?.id ?? shop.id;
     final location = branch?.address ?? branch?.name ?? 'Cairo, Egypt';
-    final isFav = state.isFavorite(branchId);
+    final isFav = state.isFavorite(shop.id);
 
     return Container(
       width: 256,
@@ -419,10 +434,8 @@ class _ShopCard extends StatelessWidget {
                     ? Image.network(
                         shop.logoUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          shop.imageAsset,
-                          fit: BoxFit.cover,
-                        ),
+                        errorBuilder: (_, _, _) =>
+                            Image.asset(shop.imageAsset, fit: BoxFit.cover),
                       )
                     : Image.asset(shop.imageAsset, fit: BoxFit.cover),
                 Positioned(
@@ -498,8 +511,11 @@ class _ShopCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined,
-                        size: 14, color: palette.muted),
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 14,
+                      color: palette.muted,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -517,8 +533,11 @@ class _ShopCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.star_rounded,
-                            size: 15, color: WheelixColors.star),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 15,
+                          color: WheelixColors.star,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           shop.ratingAvg.toStringAsFixed(1),
@@ -576,7 +595,9 @@ class _HomeDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Drawer(
       width: MediaQuery.of(context).size.width * 0.72,
-      backgroundColor: isDark ? WheelixColors.drawerDark : WheelixColors.drawerLight,
+      backgroundColor: isDark
+          ? WheelixColors.drawerDark
+          : WheelixColors.drawerLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
       ),
@@ -614,9 +635,9 @@ class _HomeDrawer extends StatelessWidget {
               }),
               _drawerTile(Icons.map_outlined, 'Shops Map', () {
                 Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const MapScreen()),
-                );
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const MapScreen()));
               }),
               _drawerTile(Icons.favorite_outline, 'Favorites', () {
                 Navigator.of(context).pop();

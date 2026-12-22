@@ -16,13 +16,14 @@ class CategoryModel {
   final bool isActive;
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) => CategoryModel(
-        id: json['id'] as String,
-        slug: (json['slug'] as String?) ?? '',
-        name: json['name'] as String,
-        icon: (json['icon'] as String?) ?? '🔧',
-        sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
-        isActive: (json['is_active'] as bool?) ?? true,
-      );
+    id: json['id'] as String,
+    slug: (json['slug'] as String?) ?? '',
+    name: json['name'] as String,
+    icon: (json['icon'] as String?) ?? '🔧',
+    sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    isActive:
+        (json['is_visible'] as bool?) ?? (json['is_active'] as bool?) ?? true,
+  );
 }
 
 class BranchModel {
@@ -47,19 +48,19 @@ class BranchModel {
   final bool isActive;
 
   factory BranchModel.fromJson(Map<String, dynamic> json) => BranchModel(
-        id: json['id'] as String,
-        shopId: json['shop_id'] as String,
-        name: (json['name'] as String?) ?? 'Main Branch',
-        address: (json['address'] as String?) ?? 'Cairo, Egypt',
-        latitude: json['latitude'] != null
-            ? double.tryParse(json['latitude'].toString())
-            : null,
-        longitude: json['longitude'] != null
-            ? double.tryParse(json['longitude'].toString())
-            : null,
-        capacity: (json['capacity'] as num?)?.toInt() ?? 2,
-        isActive: (json['is_active'] as bool?) ?? true,
-      );
+    id: json['id'] as String,
+    shopId: json['shop_id'] as String,
+    name: (json['name'] as String?) ?? 'Main Branch',
+    address: (json['address'] as String?) ?? 'Cairo, Egypt',
+    latitude: json['latitude'] != null
+        ? double.tryParse(json['latitude'].toString())
+        : null,
+    longitude: json['longitude'] != null
+        ? double.tryParse(json['longitude'].toString())
+        : null,
+    capacity: (json['capacity'] as num?)?.toInt() ?? 2,
+    isActive: (json['is_active'] as bool?) ?? true,
+  );
 }
 
 class ServiceItemModel {
@@ -93,9 +94,9 @@ class ServiceItemModel {
         shopId: json['shop_id'] as String,
         categoryId: json['category_id'] as String,
         groupName: json['group_name'] as String?,
-        title: json['title'] as String,
+        title: (json['title'] ?? json['name'] ?? 'Service') as String,
         description: json['description'] as String?,
-        photoUrl: json['photo_url'] as String?,
+        photoUrl: (json['image_url'] ?? json['photo_url']) as String?,
         durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 30,
         price: double.tryParse(json['price'].toString()) ?? 0,
         isActive: (json['is_active'] as bool?) ?? true,
@@ -116,11 +117,11 @@ class ShopHourModel {
   final bool isClosed;
 
   factory ShopHourModel.fromJson(Map<String, dynamic> json) => ShopHourModel(
-        dayOfWeek: (json['day_of_week'] as num).toInt(),
-        openTime: json['open_time'] as String?,
-        closeTime: json['close_time'] as String?,
-        isClosed: (json['is_closed'] as bool?) ?? false,
-      );
+    dayOfWeek: (json['day_of_week'] as num).toInt(),
+    openTime: json['open_time'] as String?,
+    closeTime: json['close_time'] as String?,
+    isClosed: (json['is_closed'] as bool?) ?? false,
+  );
 }
 
 class ShopBreakModel {
@@ -137,11 +138,11 @@ class ShopBreakModel {
   final String endTime;
 
   factory ShopBreakModel.fromJson(Map<String, dynamic> json) => ShopBreakModel(
-        title: (json['title'] as String?) ?? 'Break',
-        description: json['description'] as String?,
-        startTime: (json['start_time'] as String?) ?? '12:00',
-        endTime: (json['end_time'] as String?) ?? '13:00',
-      );
+    title: (json['title'] as String?) ?? 'Break',
+    description: json['description'] as String?,
+    startTime: (json['start_time'] as String?) ?? '12:00',
+    endTime: (json['end_time'] as String?) ?? '13:00',
+  );
 }
 
 class ShopModel {
@@ -247,18 +248,49 @@ class BookingRecord {
 
 // Seeded Cairo/Giza preview data matching the documentation (5 car-care categories, approved shops)
 const kDemoCategories = <CategoryModel>[
-  CategoryModel(id: 'cat-tires', slug: 'tires', name: 'Tires', icon: '🔘', sortOrder: 0),
-  CategoryModel(id: 'cat-cleaning', slug: 'cleaning', name: 'Cleaning', icon: '🧼', sortOrder: 1),
-  CategoryModel(id: 'cat-glass', slug: 'glass', name: 'Glass Repair', icon: '💎', sortOrder: 2),
-  CategoryModel(id: 'cat-painting', slug: 'painting', name: 'Painting', icon: '🎨', sortOrder: 3),
-  CategoryModel(id: 'cat-electrical', slug: 'electrical', name: 'Electrical & Charging', icon: '⚡', sortOrder: 4),
+  CategoryModel(
+    id: 'cat-tires',
+    slug: 'tires',
+    name: 'Tires',
+    icon: '🔘',
+    sortOrder: 0,
+  ),
+  CategoryModel(
+    id: 'cat-cleaning',
+    slug: 'cleaning',
+    name: 'Cleaning',
+    icon: '🧼',
+    sortOrder: 1,
+  ),
+  CategoryModel(
+    id: 'cat-glass',
+    slug: 'glass',
+    name: 'Glass Repair',
+    icon: '💎',
+    sortOrder: 2,
+  ),
+  CategoryModel(
+    id: 'cat-painting',
+    slug: 'painting',
+    name: 'Painting',
+    icon: '🎨',
+    sortOrder: 3,
+  ),
+  CategoryModel(
+    id: 'cat-electrical',
+    slug: 'electrical',
+    name: 'Electrical & Charging',
+    icon: '⚡',
+    sortOrder: 4,
+  ),
 ];
 
 const kDemoShops = <ShopModel>[
   ShopModel(
     id: 'shop-pakde',
     name: 'Pak De Station',
-    description: 'Careful interior and exterior car care, wax protection, and detailing across Cairo.',
+    description:
+        'Careful interior and exterior car care, wax protection, and detailing across Cairo.',
     phone: '0122 333 4455',
     ratingAvg: 4.9,
     ratingCount: 42,
@@ -322,13 +354,18 @@ const kDemoShops = <ShopModel>[
       ShopHourModel(dayOfWeek: 6, openTime: '09:00', closeTime: '21:00'),
     ],
     breaks: [
-      ShopBreakModel(title: 'Lunch Break', startTime: '13:00', endTime: '13:45'),
+      ShopBreakModel(
+        title: 'Lunch Break',
+        startTime: '13:00',
+        endTime: '13:45',
+      ),
     ],
   ),
   ShopModel(
     id: 'shop-autoshine',
     name: 'Auto Shine Pro',
-    description: 'Exterior deep clean and paint protection specialists in Heliopolis.',
+    description:
+        'Exterior deep clean and paint protection specialists in Heliopolis.',
     phone: '0111 222 3344',
     ratingAvg: 4.8,
     ratingCount: 28,
@@ -368,7 +405,8 @@ const kDemoShops = <ShopModel>[
   ShopModel(
     id: 'shop-clearview',
     name: 'ClearView Glass',
-    description: 'Trusted windscreen chip repair and window replacement in Dokki, Giza.',
+    description:
+        'Trusted windscreen chip repair and window replacement in Dokki, Giza.',
     phone: '0155 444 5566',
     ratingAvg: 4.7,
     ratingCount: 19,
@@ -408,7 +446,8 @@ const kDemoShops = <ShopModel>[
   ShopModel(
     id: 'shop-primetire',
     name: 'Prime Tire Center',
-    description: 'Tire fitting, wheel balancing, and fast puncture repair in Zamalek.',
+    description:
+        'Tire fitting, wheel balancing, and fast puncture repair in Zamalek.',
     phone: '0100 555 6677',
     ratingAvg: 4.8,
     ratingCount: 35,
@@ -457,7 +496,8 @@ const kDemoShops = <ShopModel>[
   ShopModel(
     id: 'shop-zibra',
     name: 'Zibra Electric Hub',
-    description: 'Battery diagnostics, charging checks, and auto electrical service.',
+    description:
+        'Battery diagnostics, charging checks, and auto electrical service.',
     phone: '0109 888 7766',
     ratingAvg: 4.9,
     ratingCount: 24,

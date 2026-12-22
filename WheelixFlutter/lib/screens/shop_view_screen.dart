@@ -21,7 +21,8 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
         ? '${branch.latitude},${branch.longitude}'
         : branch.address;
     final uri = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}');
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}',
+    );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
@@ -50,9 +51,10 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
       (b) => b.id == state.selectedBranchId,
       orElse: () => shop.branches.first,
     );
-    final isFav = state.isFavorite(branch.id);
-    final selectedItems =
-        shop.services.where((s) => _selectedIds.contains(s.id)).toList();
+    final isFav = state.isFavorite(shop.id);
+    final selectedItems = shop.services
+        .where((s) => _selectedIds.contains(s.id))
+        .toList();
 
     // Group services by category
     final grouped = <String, List<ServiceItemModel>>{};
@@ -88,10 +90,7 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                 children: [
                   Row(
                     children: [
-                      _iconBtn(
-                        Icons.arrow_back,
-                        () => state.navigateToTab(0),
-                      ),
+                      _iconBtn(Icons.arrow_back, () => state.navigateToTab(0)),
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Column(
@@ -129,7 +128,9 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                             imageUrl: shop.logoUrl,
                           ),
                         ),
-                        iconColor: isFav ? WheelixColors.ctaRed : WheelixColors.darkText,
+                        iconColor: isFav
+                            ? WheelixColors.ctaRed
+                            : WheelixColors.darkText,
                       ),
                     ],
                   ),
@@ -186,7 +187,8 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                               child: Text(
                                                 '${branch.name} · ${branch.address}',
                                                 style: const TextStyle(
-                                                  color: WheelixColors.darkMuted,
+                                                  color:
+                                                      WheelixColors.darkMuted,
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w600,
                                                 ),
@@ -241,13 +243,16 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                       ),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 10, vertical: 6),
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: active
                                               ? WheelixColors.accent
                                               : const Color(0xFF292933),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           border: Border.all(
                                             color: active
                                                 ? WheelixColors.accent
@@ -276,15 +281,20 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 5),
+                                      horizontal: 8,
+                                      vertical: 5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFF302B20),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.star_rounded,
-                                            size: 13, color: WheelixColors.star),
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          size: 13,
+                                          color: WheelixColors.star,
+                                        ),
                                         const SizedBox(width: 4),
                                         Text(
                                           shop.ratingAvg.toStringAsFixed(1),
@@ -299,7 +309,9 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 5),
+                                      horizontal: 8,
+                                      vertical: 5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFF292933),
                                       borderRadius: BorderRadius.circular(10),
@@ -390,7 +402,11 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                     final cat = state.categories.firstWhere(
                       (c) => c.id == entry.key,
                       orElse: () => const CategoryModel(
-                          id: '', slug: '', name: 'Services', icon: '🔧'),
+                        id: '',
+                        slug: '',
+                        name: 'Services',
+                        icon: '🔧',
+                      ),
                     );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,8 +443,9 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                             decoration: BoxDecoration(
                               color: WheelixColors.darkSurface,
                               borderRadius: BorderRadius.circular(16),
-                              border:
-                                  Border.all(color: WheelixColors.darkBorder),
+                              border: Border.all(
+                                color: WheelixColors.darkBorder,
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -439,8 +456,11 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                     color: const Color(0xFF302124),
                                     borderRadius: BorderRadius.circular(13),
                                   ),
-                                  child: const Icon(Icons.build_outlined,
-                                      size: 20, color: WheelixColors.accent),
+                                  child: const Icon(
+                                    Icons.build_outlined,
+                                    size: 20,
+                                    color: WheelixColors.accent,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -494,11 +514,13 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                     }
                                   }),
                                   child: Container(
-                                    constraints:
-                                        const BoxConstraints(minWidth: 74),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 74,
+                                    ),
                                     height: 34,
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10),
+                                      horizontal: 10,
+                                    ),
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: active
@@ -512,8 +534,11 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                       ),
                                     ),
                                     child: active
-                                        ? const Icon(Icons.check,
-                                            size: 16, color: Colors.white)
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 16,
+                                            color: Colors.white,
+                                          )
                                         : const Text(
                                             'Choose',
                                             style: TextStyle(
@@ -625,8 +650,11 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
                                 ),
                               ),
                               SizedBox(width: 6),
-                              Icon(Icons.arrow_forward,
-                                  size: 15, color: Colors.white),
+                              Icon(
+                                Icons.arrow_forward,
+                                size: 15,
+                                color: Colors.white,
+                              ),
                             ],
                           ),
                         ),
@@ -641,8 +669,11 @@ class _ShopViewScreenState extends State<ShopViewScreen> {
     );
   }
 
-  Widget _iconBtn(IconData icon, VoidCallback onTap,
-      {Color iconColor = WheelixColors.darkText}) {
+  Widget _iconBtn(
+    IconData icon,
+    VoidCallback onTap, {
+    Color iconColor = WheelixColors.darkText,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(

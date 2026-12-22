@@ -24,25 +24,11 @@ class AppState extends ChangeNotifier {
   String userRole = 'customer';
   bool onboardingCompleted = false;
 
-  List<CategoryModel> categories = List.of(kDemoCategories);
-  List<ShopModel> shops = List.of(kDemoShops);
+  List<CategoryModel> categories = [];
+  List<ShopModel> shops = [];
   final List<FavoriteEntry> favorites = [];
   CartSelection? cart;
-  final List<BookingRecord> bookings = [
-    const BookingRecord(
-      id: 'demo-b1',
-      referenceCode: 'WLX-DEMO1024',
-      shopName: 'Pak De Station',
-      branchName: 'Nasr City',
-      scheduledDate: '2026-12-22',
-      scheduledTime: '10:30 AM',
-      status: 'confirmed',
-      totalPrice: 250,
-      itemTitles: ['Quick Wash', 'Interior Cleaning'],
-      vehicleModel: 'Toyota Corolla',
-      vehicleColor: 'Black',
-    ),
-  ];
+  final List<BookingRecord> bookings = [];
 
   // Driver bottom nav tab index inside DriverShell
   int activeTab = 0; // 0: Home, 1: Services, 2: View, 3: Orders, 4: Profile
@@ -65,10 +51,12 @@ class AppState extends ChangeNotifier {
   User? get currentUser => _client?.auth.currentUser;
 
   int get activeBookingsCount => bookings
-      .where((b) =>
-          b.status == 'pending' ||
-          b.status == 'confirmed' ||
-          b.status == 'in_progress')
+      .where(
+        (b) =>
+            b.status == 'pending' ||
+            b.status == 'confirmed' ||
+            b.status == 'in_progress',
+      )
       .length;
 
   void _authInit() {
@@ -88,8 +76,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void navigateToTab(int index,
-      {String? shopId, String? branchId, String? categoryId}) {
+  void navigateToTab(
+    int index, {
+    String? shopId,
+    String? branchId,
+    String? categoryId,
+  }) {
     activeTab = index;
     if (shopId != null) selectedShopId = shopId;
     if (branchId != null) selectedBranchId = branchId;
@@ -115,20 +107,21 @@ class AppState extends ChangeNotifier {
     try {
       final profile = await client
           .from('profiles')
-          .select('first_name, last_name, phone, avatar_url, role, onboarding_completed')
+          .select(
+            'display_name, full_name, phone, avatar_url, role, onboarding_completed',
+          )
           .eq('id', user.id)
           .maybeSingle();
       if (profile != null) {
-        final full = [profile['first_name'], profile['last_name']]
-            .whereType<String>()
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .join(' ');
+        final full =
+            ((profile['display_name'] ?? profile['full_name']) as String? ?? '')
+                .trim();
         displayName = full.isNotEmpty ? full : (user.email ?? 'Wheelix Driver');
         displayPhone = (profile['phone'] as String?) ?? '';
         avatarUrl = profile['avatar_url'] as String?;
         userRole = (profile['role'] as String?) ?? 'customer';
-        onboardingCompleted = (profile['onboarding_completed'] as bool?) ?? false;
+        onboardingCompleted =
+            (profile['onboarding_completed'] as bool?) ?? false;
       }
       notifyListeners();
     } catch (e) {
@@ -156,8 +149,8 @@ class AppState extends ChangeNotifier {
   Future<void> loadCatalog() async {
     final client = _client;
     if (client == null) {
-      categories = List.of(kDemoCategories);
-      shops = List.of(kDemoShops);
+      categories = [];
+      shops = [];
       notifyListeners();
       return;
     }
@@ -168,18 +161,20 @@ class AppState extends ChangeNotifier {
 
     try {
       final catRows = await client
-          .from('categories')
-          .select('id, slug, name, icon, sort_order, is_active')
-          .eq('is_active', true)
+          .from('service_categories')
+          .select('id, slug, name, icon, sort_order, is_visible')
+          .eq('is_visible', true)
           .order('sort_order', ascending: true);
 
-      final loadedCats = List<Map<String, dynamic>>.from(catRows)
-          .map(CategoryModel.fromJson)
-          .toList();
+      final loadedCats = List<Map<String, dynamic>>.from(
+        catRows,
+      ).map(CategoryModel.fromJson).toList();
 
       final shopRows = await client
           .from('shops')
-          .select('id, name, description, logo_url, phone, rating_avg, rating_count, status')
+          .select(
+            'id, name, business_name, description, logo_url, phone, status',
+          )
           .eq('status', 'approved')
           .order('rating_avg', ascending: false);
 
@@ -195,28 +190,25 @@ class AppState extends ChangeNotifier {
       final activeCatIds = loadedCats.map((c) => c.id).toSet();
       final shopIds = shopsList.map((s) => s['id'] as String).toList();
 
-      final branchRows = List<Map<String, dynamic>>.from(await client
-          .from('branches')
-          .select('id, shop_id, name, address, latitude, longitude, capacity, is_active')
-          .inFilter('shop_id', shopIds)
-          .eq('is_active', true));
+      final branchRows = List<Map<String, dynamic>>.from(
+        await client
+            .from('shop_branches')
+            .select(
+              'id, shop_id, name, address, latitude, longitude, is_active',
+            )
+            .inFilter('shop_id', shopIds)
+            .eq('is_active', true),
+      );
 
-      final serviceRows = List<Map<String, dynamic>>.from(await client
-          .from('services')
-          .select('id, shop_id, category_id, group_name, title, description, photo_url, duration_minutes, price, is_active')
-          .inFilter('shop_id', shopIds)
-          .eq('is_active', true));
-
-      final hoursRows = List<Map<String, dynamic>>.from(await client
-          .from('shop_hours')
-          .select('shop_id, day_of_week, open_time, close_time, is_closed')
-          .inFilter('shop_id', shopIds)
-          .order('day_of_week', ascending: true));
-
-      final breaksRows = List<Map<String, dynamic>>.from(await client
-          .from('shop_breaks')
-          .select('shop_id, title, description, start_time, end_time')
-          .inFilter('shop_id', shopIds));
+      final serviceRows = List<Map<String, dynamic>>.from(
+        await client
+            .from('services')
+            .select(
+              'id, shop_id, branch_id, category_id, name, title, description, image_url, duration_minutes, price, is_active',
+            )
+            .inFilter('shop_id', shopIds)
+            .eq('is_active', true),
+      );
 
       final branchesByShop = <String, List<BranchModel>>{};
       for (final b in branchRows) {
@@ -231,20 +223,6 @@ class AppState extends ChangeNotifier {
         servicesByShop.putIfAbsent(model.shopId, () => []).add(model);
       }
 
-      final hoursByShop = <String, List<ShopHourModel>>{};
-      for (final h in hoursRows) {
-        hoursByShop
-            .putIfAbsent(h['shop_id'] as String, () => [])
-            .add(ShopHourModel.fromJson(h));
-      }
-
-      final breaksByShop = <String, List<ShopBreakModel>>{};
-      for (final br in breaksRows) {
-        breaksByShop
-            .putIfAbsent(br['shop_id'] as String, () => [])
-            .add(ShopBreakModel.fromJson(br));
-      }
-
       final loadedShops = <ShopModel>[];
       for (var i = 0; i < shopsList.length; i++) {
         final row = shopsList[i];
@@ -252,20 +230,24 @@ class AppState extends ChangeNotifier {
         final svcs = servicesByShop[id] ?? const [];
         // Rule: only show approved shops with at least one active item
         if (svcs.isEmpty) continue;
-        loadedShops.add(ShopModel(
-          id: id,
-          name: row['name'] as String,
-          description: row['description'] as String?,
-          logoUrl: row['logo_url'] as String?,
-          phone: row['phone'] as String?,
-          ratingAvg: double.tryParse(row['rating_avg'].toString()) ?? 5.0,
-          ratingCount: (row['rating_count'] as num?)?.toInt() ?? 0,
-          imageAsset: _fallbackAssets[i % _fallbackAssets.length],
-          branches: branchesByShop[id] ?? const [],
-          services: svcs,
-          hours: hoursByShop[id] ?? const [],
-          breaks: breaksByShop[id] ?? const [],
-        ));
+        loadedShops.add(
+          ShopModel(
+            id: id,
+            name:
+                (row['name'] ?? row['business_name'] ?? 'Wheelix Shop')
+                    as String,
+            description: row['description'] as String?,
+            logoUrl: row['logo_url'] as String?,
+            phone: row['phone'] as String?,
+            ratingAvg: 5.0,
+            ratingCount: 0,
+            imageAsset: _fallbackAssets[i % _fallbackAssets.length],
+            branches: branchesByShop[id] ?? const [],
+            services: svcs,
+            hours: const [],
+            breaks: const [],
+          ),
+        );
       }
 
       categories = loadedCats;
@@ -283,33 +265,41 @@ class AppState extends ChangeNotifier {
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
     try {
-      final rows = List<Map<String, dynamic>>.from(await client
-          .from('favorites')
-          .select('branch_id, branches(id, shop_id, name, address, shops(id, name, logo_url, rating_avg, status))')
-          .eq('user_id', user.id));
+      final rows = List<Map<String, dynamic>>.from(
+        await client
+            .from('favorites')
+            .select(
+              'shop_id, shops(id, name, business_name, logo_url, status, shop_branches(id, name, address))',
+            )
+            .eq('user_id', user.id),
+      );
 
       favorites.clear();
       for (var i = 0; i < rows.length; i++) {
-        final brRaw = rows[i]['branches'];
-        final br = brRaw is List
-            ? (brRaw.isNotEmpty ? brRaw.first : null)
-            : brRaw;
-        if (br == null) continue;
-        final shRaw = br['shops'];
+        final shRaw = rows[i]['shops'];
         final sh = shRaw is List
             ? (shRaw.isNotEmpty ? shRaw.first : null)
             : shRaw;
         if (sh == null || sh['status'] != 'approved') continue;
+        final branches = sh['shop_branches'] as List? ?? const [];
+        final branch = branches.isNotEmpty
+            ? branches.first as Map
+            : const <String, dynamic>{};
 
-        favorites.add(FavoriteEntry(
-          branchId: br['id'] as String,
-          shopId: sh['id'] as String,
-          shopName: sh['name'] as String,
-          location: (br['address'] as String?) ?? (br['name'] as String? ?? ''),
-          rating: double.tryParse(sh['rating_avg'].toString()) ?? 5.0,
-          imageAsset: _fallbackAssets[i % _fallbackAssets.length],
-          imageUrl: sh['logo_url'] as String?,
-        ));
+        favorites.add(
+          FavoriteEntry(
+            branchId: (branch['id'] as String?) ?? (sh['id'] as String),
+            shopId: sh['id'] as String,
+            shopName:
+                (sh['name'] ?? sh['business_name'] ?? 'Wheelix Shop') as String,
+            location:
+                (branch['address'] as String?) ??
+                (branch['name'] as String? ?? ''),
+            rating: 5.0,
+            imageAsset: _fallbackAssets[i % _fallbackAssets.length],
+            imageUrl: sh['logo_url'] as String?,
+          ),
+        );
       }
       notifyListeners();
     } catch (e) {
@@ -317,13 +307,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  bool isFavorite(String branchId) =>
-      favorites.any((f) => f.branchId == branchId);
+  bool isFavorite(String shopId) => favorites.any((f) => f.shopId == shopId);
 
   Future<void> toggleFavorite(FavoriteEntry entry) async {
-    final exists = isFavorite(entry.branchId);
+    final exists = isFavorite(entry.shopId);
     if (exists) {
-      favorites.removeWhere((f) => f.branchId == entry.branchId);
+      favorites.removeWhere((f) => f.shopId == entry.shopId);
     } else {
       favorites.add(entry);
     }
@@ -339,12 +328,12 @@ class AppState extends ChangeNotifier {
             .from('favorites')
             .delete()
             .eq('user_id', user.id)
-            .eq('branch_id', entry.branchId);
+            .eq('shop_id', entry.shopId);
       } else {
-        await client.from('favorites').upsert(
-          {'user_id': user.id, 'branch_id': entry.branchId},
-          onConflict: 'user_id,branch_id',
-        );
+        await client.from('favorites').upsert({
+          'user_id': user.id,
+          'shop_id': entry.shopId,
+        }, onConflict: 'user_id,shop_id');
       }
     } catch (e) {
       debugPrint('toggleFavorite error: $e');
@@ -378,37 +367,51 @@ class AppState extends ChangeNotifier {
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
     try {
-      final rows = List<Map<String, dynamic>>.from(await client
-          .from('bookings')
-          .select('id, reference_code, scheduled_date, scheduled_time, status, total_price, vehicle_model, vehicle_color, shops(name), branches(name), booking_items(service_title)')
-          .eq('customer_id', user.id)
-          .order('created_at', ascending: false));
+      final rows = List<Map<String, dynamic>>.from(
+        await client
+            .from('bookings')
+            .select(
+              'id, scheduled_start, status, total_price, shops(name, business_name), shop_branches(name), booking_items(service_title)',
+            )
+            .eq('customer_id', user.id)
+            .order('created_at', ascending: false),
+      );
 
       bookings
         ..clear()
-        ..addAll(rows.map((r) {
-          final shop = r['shops'] is Map ? r['shops'] as Map : const {};
-          final br = r['branches'] is Map ? r['branches'] as Map : const {};
-          final items = r['booking_items'] is List
-              ? (r['booking_items'] as List)
-                  .whereType<Map>()
-                  .map((m) => m['service_title'].toString())
-                  .toList()
-              : const <String>[];
-          return BookingRecord(
-            id: r['id'] as String,
-            referenceCode: (r['reference_code'] as String?) ?? '',
-            shopName: (shop['name'] as String?) ?? 'Wheelix Shop',
-            branchName: (br['name'] as String?) ?? '',
-            scheduledDate: (r['scheduled_date'] as String?) ?? '',
-            scheduledTime: (r['scheduled_time'] as String?) ?? '',
-            status: (r['status'] as String?) ?? 'pending',
-            totalPrice: double.tryParse(r['total_price'].toString()) ?? 0,
-            itemTitles: items,
-            vehicleModel: r['vehicle_model'] as String?,
-            vehicleColor: r['vehicle_color'] as String?,
-          );
-        }));
+        ..addAll(
+          rows.map((r) {
+            final shop = r['shops'] is Map ? r['shops'] as Map : const {};
+            final br = r['shop_branches'] is Map
+                ? r['shop_branches'] as Map
+                : const {};
+            final scheduledStart = DateTime.tryParse(
+              (r['scheduled_start'] as String?) ?? '',
+            );
+            final items = r['booking_items'] is List
+                ? (r['booking_items'] as List)
+                      .whereType<Map>()
+                      .map((m) => m['service_title'].toString())
+                      .toList()
+                : const <String>[];
+            return BookingRecord(
+              id: r['id'] as String,
+              referenceCode: (r['id'] as String).substring(0, 8).toUpperCase(),
+              shopName:
+                  (shop['name'] ?? shop['business_name'] ?? 'Wheelix Shop')
+                      as String,
+              branchName: (br['name'] as String?) ?? '',
+              scheduledDate:
+                  scheduledStart?.toIso8601String().split('T').first ?? '',
+              scheduledTime: scheduledStart == null
+                  ? ''
+                  : '${scheduledStart.hour.toString().padLeft(2, '0')}:${scheduledStart.minute.toString().padLeft(2, '0')}',
+              status: (r['status'] as String?) ?? 'pending',
+              totalPrice: double.tryParse(r['total_price'].toString()) ?? 0,
+              itemTitles: items,
+            );
+          }),
+        );
       notifyListeners();
     } catch (e) {
       debugPrint('loadBookings error: $e');
@@ -425,26 +428,52 @@ class AppState extends ChangeNotifier {
     final client = _client;
     final user = client?.auth.currentUser;
     if (client != null && user != null) {
-      final res = await client.rpc('create_driver_booking', params: {
-        'p_branch_id': selection.branchId,
-        'p_scheduled_date': date,
-        'p_scheduled_time': time,
-        'p_service_ids': selection.items.map((i) => i.id).toList(),
-        'p_vehicle_model': vehicleModel,
-        'p_vehicle_color': vehicleColor,
-      });
-      final row = res is List && res.isNotEmpty
-          ? Map<String, dynamic>.from(res.first as Map)
-          : <String, dynamic>{};
+      final startsAt = _bookingStart(date, time);
+      final endsAt = startsAt.add(Duration(minutes: selection.totalMinutes));
+      final row = Map<String, dynamic>.from(
+        await client
+            .from('bookings')
+            .insert({
+              'customer_id': user.id,
+              'shop_id': selection.shopId,
+              'branch_id': selection.branchId,
+              'service_id': selection.items.first.id,
+              'start_time': startsAt.toIso8601String(),
+              'scheduled_start': startsAt.toIso8601String(),
+              'end_time': endsAt.toIso8601String(),
+              'scheduled_end': endsAt.toIso8601String(),
+              'price_at_booking': selection.items.first.price,
+              'total_price': selection.totalPrice,
+              'currency': 'EGP',
+            })
+            .select()
+            .single(),
+      );
+      await client
+          .from('booking_items')
+          .insert(
+            selection.items
+                .map(
+                  (item) => {
+                    'booking_id': row['id'],
+                    'service_id': item.id,
+                    'service_title': item.title,
+                    'duration_minutes': item.durationMinutes,
+                    'price': item.price,
+                  },
+                )
+                .toList(),
+          );
       final record = BookingRecord(
-        id: (row['booking_id'] as String?) ?? _generateRef(),
-        referenceCode: (row['reference_code'] as String?) ?? _generateRef(),
+        id: row['id'] as String,
+        referenceCode: (row['id'] as String).substring(0, 8).toUpperCase(),
         shopName: selection.shopName,
         branchName: selection.branchName,
         scheduledDate: date,
         scheduledTime: time,
         status: 'pending',
-        totalPrice: double.tryParse('${row['total_price']}') ?? selection.totalPrice,
+        totalPrice:
+            double.tryParse('${row['total_price']}') ?? selection.totalPrice,
         itemTitles: selection.items.map((i) => i.title).toList(),
         vehicleModel: vehicleModel,
         vehicleColor: vehicleColor,
@@ -480,6 +509,22 @@ class AppState extends ChangeNotifier {
     return 'WLX-${List.generate(8, (_) => chars[r.nextInt(chars.length)]).join()}';
   }
 
+  DateTime _bookingStart(String date, String time) {
+    final match = RegExp(
+      r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
+      caseSensitive: false,
+    ).firstMatch(time);
+    if (match == null) return DateTime.parse('${date}T09:00:00');
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final isPm = match.group(3)!.toUpperCase() == 'PM';
+    if (isPm && hour != 12) hour += 12;
+    if (!isPm && hour == 12) hour = 0;
+    return DateTime.parse(
+      '${date}T${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}:00',
+    );
+  }
+
   Future<void> signOut() async {
     await _client?.auth.signOut();
     favorites.clear();
@@ -492,11 +537,8 @@ class AppState extends ChangeNotifier {
 }
 
 class WheelixScope extends InheritedNotifier<AppState> {
-  const WheelixScope({
-    super.key,
-    required AppState state,
-    required super.child,
-  }) : super(notifier: state);
+  const WheelixScope({super.key, required AppState state, required super.child})
+    : super(notifier: state);
 
   static AppState of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<WheelixScope>();

@@ -95,7 +95,11 @@ class _SignupScreenState extends State<SignupScreen> {
         final res = await Supabase.instance.client.auth.signUp(
           email: email,
           password: password,
-          data: {'first_name': first, 'last_name': last, 'phone': phone},
+          data: {
+            'full_name': '$first $last',
+            'display_name': '$first $last',
+            'phone': phone,
+          },
         );
         if (!mounted) return;
         if (res.session != null) {
@@ -123,8 +127,9 @@ class _SignupScreenState extends State<SignupScreen> {
       }
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -152,7 +157,10 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
